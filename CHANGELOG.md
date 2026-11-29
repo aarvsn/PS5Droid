@@ -1,0 +1,333 @@
+# Changelog
+
+All notable changes to PS5Droid are documented here. The project follows
+its honesty policy (docs/development.md, section 6): nothing in these
+notes claims console execution that has not happened.
+
+## [1.0.7] - 2026-11-29
+
+### Added (official Vulkan driver support via PS5_Vulkan)
+
+PS5Droid now officially supports homebrew Vulkan drivers through the
+open-source [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan)
+project: Mesa's RADV on a PS5 winsys (reports Vulkan 1.4; the project's
+second full run of the pinned 1.4 CTS on console ended 1,569,390 pass /
+0 fail on 2026-09-29) plus the legacy `ps5vk` driver (Vulkan 1.1). The
+v1.0.6 blocker fact "no Vulkan driver for homebrew" is obsolete.
+
+* **`android/vulkan_driver` module.** Driver metadata (RADV primary /
+  ps5vk legacy, upstream repository, GPL-3.0-or-later license, CTS
+  provenance), an honest per-build classification (`linked into
+  payload` / `not linked into payload` / `host backend`), the official
+  link-recipe facts, and a self-check. PS5_Vulkan code is never
+  imported into this MIT tree; the driver is integrated by reference.
+* **Payload link path.** PS5 builds can link the RADV release archive
+  (`libvulkan_radeon.ps5.a`) through PS5_Vulkan's own recipe:
+  `-DPS5DROID_VULKAN_ROOT=<PS5_Vulkan checkout>` (optional overrides:
+  `PS5DROID_VULKAN_ARCHIVE`, `PS5DROID_VULKAN_SDK`) validates its inputs
+  loudly and applies `tools/radv-link.sh` to the payload link via
+  `tools/ps5/emit-radv-link-options.sh` (recipe tokens travel as
+  `-Wl,`-wrapped linker arguments, value-taking flags comma-joined so
+  CMake cannot reinterpret them). Status: implemented per the official
+  recipe and validated up to the linker with simulated inputs (the
+  configure-time validation, recipe execution and full link line were
+  exercised against the real ps5-payload-sdk toolchain); a real
+  driver-archive link, CI exercise and any console run have not
+  happened.
+* **Runtime manager.** A ninth capability probe,
+  `vulkan_driver_support`, runs the support-layer self-check and
+  reports the real per-build driver classification; the manager now
+  exposes `last_vulkan_report()`.
+* **UI / CLI.** The status screen gained a VULKAN driver line, the
+  about screen names the official driver, and
+  `ps5droid-host --vulkan` prints the full support report (drivers,
+  license, classification, recipe, honest status).
+
+### Changed (honest blocker split)
+
+* The `graphics_services` start blocker became `graphics_compositor`:
+  the GPU-driver half of the old blocker is resolved by the officially
+  supported PS5_Vulkan driver; what remains open is the Android
+  compositor side (SurfaceFlinger / hwcomposer hosting on a direct
+  framebuffer flip), and a Vulkan-backed Android surface stack on that
+  driver is untested.
+
+### Fixed (test robustness)
+
+* **`getdents64_directory_stream` no longer assumes host readdir
+  returns creation order.** Directory iteration order beyond the dot
+  entries is filesystem-dependent (the v1.0.6 assertion failed on
+  filesystems that order differently); alpha/beta are now asserted as
+  a set.
+
+### Changed (project)
+
+* Version bumped to 1.0.7 (`src/version.h`, CMake), pinned by test
+  (`version_is_1_0_7_release`); 89/89 tests pass on host.
+* Docs updated: README status table plus a new "Vulkan driver support"
+  section, architecture module map / runtime-manager section / roadmap
+  (M7), platform constraints section 9 (Vulkan facts with sources),
+  development guide (driver build instructions, `--vulkan` command),
+  third-party notices (PS5_Vulkan and companions, reference-only,
+  GPL-3.0-or-later).
+
+## [1.0.6] - 2026-11-21
+
+### Added (Linux ABI surface, +15 syscalls)
+
+The emulated surface grew from 46 to 57 syscalls, partial support from 4
+to 8, and unsupported entries fell from 30 to 15 (80 tracked total):
+
+* **Emulated:** `madvise`, `chdir`, `personality`, `sched_setaffinity`,
+  `sched_getaffinity`, `set_robust_list`, `wait4`, `exit`, `flock`,
+  `getdents64`, `memfd_create`.
+* **Partial:** `mremap` (in-place shrink and `MREMAP_MAYMOVE` grow),
+  `arch_prctl` (FS/GS values recorded; no real TLS switch), `ioctl`
+  (`FIONREAD` only), `ppoll` (no signal-mask semantics).
+
+### Added (Memory compatibility)
+
+* **`mremap`** supports in-place shrink, `MREMAP_MAYMOVE` grow with
+  content preservation, and rejects non-movable growth with `ENOMEM`.
+* **`madvise`** accepts `MADV_NORMAL`/`MADV_DONTNEED`; `MADV_DONTNEED`
+  zeroes anonymous private pages. Unknown advice returns `EINVAL`.
+
+### Added (Guest fd table)
+
+* **Directory streams (`getdents64`)** over the guest fd table, including
+  `.`/`..`, `O_DIRECTORY` enforcement, and EOF reporting.
+* **`flock`** advisory locks with shared/exclusive/`LOCK_NB` semantics,
+  per-path ownership, and automatic release on close.
+* **`memfd_create`** with `MFD_CLOEXEC`/`MFD_ALLOW_SEALING` flag
+  validation and full read/write/seek/fstat behavior.
+* **`ppoll`/`poll`** readiness reporting for pipes, eventfds, and
+  `POLLNVAL` for closed descriptors.
+* **`FIONREAD` ioctl** on file and memory-backed descriptors.
+
+### Added (Guest filesystem view)
+
+* **Tracked guest cwd.** `chdir` updates a normalized guest cwd, and
+  relative `open`, `openat`, `stat`, `newfstatat`, `access`, `mkdir`,
+  `unlink`, `readlink`, and `unlinkat` resolve against it.
+
+### Fixed (APK inspection)
+
+* **Dynamic-Huffman DEFLATE blocks.** The ZIP inflater now builds
+  canonical Huffman trees for the code-length, literal/length, and
+  distance alphabets, so real-world `AndroidManifest.xml` entries that
+  zlib emits as `BTYPE=2` are decoded. STORED and fixed-Huffman remain
+  supported; truncated/oversubscribed streams fail cleanly.
+
+### Fixed (Bionic loader)
+
+* **Initial stack layout.** `setup_initial_stack` now emits a real Linux
+  x86_64 stack: argc, argv/envp pointers into the same buffer, NULL
+  terminators, and auxv. `AT_PHDR` is derived from the `PT_LOAD` segment
+  covering `e_phoff` instead of the hardcoded `0x400000`.
+
+### Changed (tests / docs / project)
+
+* Added `tests/test_compat_debt.cpp` (mremap/madvise, chdir, personality,
+  arch_prctl, affinity, flock, memfd, getdents64, ppoll) plus
+  dynamic-Huffman DEFLATE and dynamic-AXML APK tests and a real-stack
+  bionic test. 80/80 tests pass on host.
+* Compatibility counts are pinned by
+  `matrix_counts_match_v1_0_6_release`; README, architecture, and
+  platform-constraints docs now report 57/8/15.
+* Version bumped to 1.0.6.
+
+## [1.0.5] - 2026-10-22
+
+### Added (Linux ABI surface, +4 syscalls)
+
+The emulated surface grew from 42 to 46 syscalls (80 tracked total):
+`fsync` (file and process stream buffer synchronization), `getppid`
+(single-process parent identity returning PPID 1), `set_tid_address`
+(clear_child_tid pointer registration returning guest thread id), and
+`clock_nanosleep` (high-resolution sleep against `CLOCK_REALTIME` and
+`CLOCK_MONOTONIC` supporting relative and absolute deadlines).
+
+### Added (Guest fd table)
+
+* **`fsync` support in `CompatFdTable`.** Implemented `fsync` method on
+  file and stream entries to ensure I/O buffers are flushed and synchronized.
+
+### Added (Android APK inspection)
+
+* **Permission and Application metadata extraction.** Extended `parse_binary_axml`
+  and `inspect_apk` to extract `<uses-permission>` tags into `ApkInspection::permissions`
+  and `<application android:label="...">` into `ApkInspection::app_label`.
+
+### Changed (docs / project)
+
+* Project version bumped to `1.0.5` in `src/version.h`, `CMakeLists.txt`,
+  and documentation files.
+* Updated Linux ABI compatibility matrix counts across README, architecture,
+  platform constraints docs, and unit tests (`matrix_counts_match_v1_0_5_release`).
+
+## [1.0.4] - 2026-10-22
+
+### Added (Linux ABI surface, +6 syscalls)
+
+The emulated surface grew from 36 to 42 syscalls (80 tracked total):
+`fcntl` (emulates `F_GETFD`/`F_SETFD` for `FD_CLOEXEC`, `F_GETFL`/`F_SETFL`
+for `O_NONBLOCK`/`O_APPEND`, `F_DUPFD`, `F_DUPFD_CLOEXEC`), user and group
+identity syscalls (`getuid`, `getgid`, `geteuid`, `getegid` returning single-process
+guest identity), and `unlinkat` (supporting `AT_FDCWD` file unlinking or `AT_REMOVEDIR`
+directory removal).
+
+### Added (Guest fd table)
+
+* **Per-descriptor flags and status flags in `CompatFdTable`.** `FD_CLOEXEC` is stored
+  per descriptor slot (cleared on `dup`, set via `F_DUPFD_CLOEXEC` or `F_SETFD`),
+  while file status flags (`O_NONBLOCK`, `O_APPEND`) are stored per open file entry
+  and modifiable via `fcntl(F_SETFL)`.
+
+### Added (Android APK inspection)
+
+* **Native library ABI extraction.** Upgraded `inspect_apk` in `image_manager.cpp`
+  to extract native library ABIs (e.g., `x86_64`, `arm64-v8a`) from `lib/<abi>/*.so`
+  entries in APK archives into `ApkInspection::native_abis`.
+
+### Changed (docs / project)
+
+* Project version bumped to `1.0.4` in `src/version.h`, `CMakeLists.txt`,
+  and documentation files.
+* Updated Linux ABI compatibility matrix counts across README, architecture,
+  platform constraints docs, and unit tests (`matrix_counts_match_v1_0_4_release`).
+
+## [1.0.3] - 2026-10-22
+
+### Added (Android app & APK inspection)
+
+* **Android Binary XML (AXML / AndroidManifest.xml) parser.** Implemented
+  `parse_binary_axml` in `src/android/image_manager.cpp` to parse string
+  pools (UTF-8 and UTF-16LE) and XML tree element/attribute chunks. Extracts
+  real `package_name`, `min_sdk_version`, `target_sdk_version`,
+  `version_code`, `version_name`, and `activity_count` from binary
+  `AndroidManifest.xml` files.
+* **APK ZIP archive extraction.** Upgraded `inspect_apk` to parse ZIP
+  headers, extract `AndroidManifest.xml` (with STORE/uncompressed and DEFLATE
+  decompression support), and populate `ApkInspection` with real package and SDK
+  metadata.
+* **Android system properties (`build.prop`) parser.** Added `parse_build_prop`
+  to parse Android system configuration files (`ro.build.version.release`,
+  `ro.build.version.sdk`, `ro.product.model`, `ro.product.brand`,
+  `ro.build.display.id`).
+
+### Added (Linux ABI surface, +5 syscalls)
+
+The emulated surface grew from 31 to 36 syscalls (79 tracked total):
+`uname` (synthesizes Linux x86_64 kernel identity), `prctl` (emulates
+`PR_SET_NAME` / `PR_GET_NAME`), `pipe2` (in-process guest unidirectional
+pipes), `dup3` (fd duplicate with flags), and `readlink` (host symlink and
+`/proc/self/exe` resolution).
+
+### Added (Guest fd table)
+
+* **In-process guest pipe implementation.** Added `create_pipe` and
+  `PipeFdEntry` in `CompatFdTable` to provide thread-safe unidirectional pipe
+  buffers, powering `kPipe2` (syscall 293) and epoll readiness monitoring.
+
+### Changed (docs / project)
+
+* Project version bumped to `1.0.3` in `src/version.h`, `CMakeLists.txt`,
+  and documentation files.
+* Updated Linux ABI compatibility matrix counts across README, architecture,
+  platform constraints docs, and unit tests (`matrix_counts_match_v1_0_3_release`).
+
+## [1.0.2] - 2026-10-22
+
+### Fixed (correctness)
+
+* **Linux `O_*` flag mapping in the guest fd table.** `open`/`openat`
+  previously interpreted the *host platform's* flag values (e.g.
+  `O_CREAT = 0x200` as on Darwin) instead of the Linux x86_64 UAPI
+  values the guest ABI actually issues (`O_CREAT = 0x40`,
+  `O_TRUNC = 0x200`, `O_APPEND = 0x400`). Linux constants now live in
+  `linux_abi.h` (`kOCreat`, `kOExcl`, `kOTrunc`, `kOAppend`, ...) and
+  are translated explicitly, with `O_EXCL` → `EEXIST`,
+  missing-without-`O_CREAT` → `ENOENT`, and an append/truncate/access
+  mode table documented in `fd_table.cpp`.
+* **epoll semantics.** `EPOLL_CTL_ADD` of an already-registered fd now
+  fails with `EEXIST` and `DEL`/`MOD` of an unregistered fd with
+  `ENOENT`, matching Linux. `epoll_wait` is now readiness-based:
+  entries are reported only when their target fd is currently ready
+  (eventfd counters drive readiness; files/streams are always ready),
+  with 0 / positive / negative timeout handling instead of returning
+  the whole registration list unconditionally.
+* **eventfd.** Implemented `EFD_SEMAPHORE` (reads return 1 and
+  decrement), the kernel counter ceiling (`0xfffffffffffffffe`) with
+  `EINVAL` on overflow writes, thread-safe counter access, and refused
+  `initval` above the ceiling.
+* **`pread64` no longer moves the shared file offset** (POSIX
+  positioned-read semantics), and short reads from stdio errors map to
+  `EIO` instead of being silently accepted.
+* **Lowest-free fd allocation.** The guest fd table now reuses the
+  lowest free descriptor number like Linux `alloc_fd` instead of a
+  monotonically increasing counter.
+* **`mmap` now requires `MAP_PRIVATE`** (Linux requires exactly one of
+  `MAP_SHARED`/`MAP_PRIVATE`; the experiment models the private
+  anonymous flavor only).
+* **`openat`/`newfstatat` validate `dirfd`**: anything other than
+  `AT_FDCWD` (-100) returns `EBADF` instead of being ignored.
+* **Honesty fix (policy violation):** the APK inspector returned a
+  fabricated package name (`"com.ps5droid.research.sample"`). Binary
+  AXML parsing is not implemented, so `package_name` is now always
+  empty and a new `package_note` field explains the limitation; a test
+  asserts no placeholder is ever produced.
+
+### Added (Linux ABI surface, +10 syscalls)
+
+The emulated surface grew from 22 to 31 syscalls (79 tracked total):
+`writev` (guest iovecs, `IOV_MAX` enforced), `stat`, `newfstatat`
+(AT_FDCWD, `AT_SYMLINK_NOFOLLOW` via lstat), `access`
+(F_OK/R_OK/W_OK/X_OK), `mkdir`, `unlink`, `getcwd`, `gettimeofday`,
+`clock_getres`, and `getrandom` (PARTIAL: host `/dev/urandom`, pool
+distinction not modeled, Orbis availability an explicit [ASSUMPTION]).
+Operations propagate real Linux errnos (`EEXIST`, `ENOENT`, `EINVAL`,
+`ESPIPE`, `ERANGE`, `EAGAIN`, ...) through the fd-table interface.
+
+### Added (PS5 payload)
+
+* All six launcher actions now have real on-console screens:
+  probes, status (runtime phase + structured blockers), paged Linux ABI
+  matrix (L1/R1 paging), and about. Previously three actions dumped to
+  the About screen.
+* New portable `ui/screens` module builds all screen content (used by
+  both the host CLI and the payload) and is unit-tested on the host,
+  keeping PS5-only code a thin render/input loop.
+* `ps5droid.elf` status is unchanged: implemented, never executed on a
+  console.
+
+### Added (project)
+
+* Version plumbing: `src/version.h`, CMake project version 1.0.2, and
+  `ps5droid-host --version`.
+* `CHANGELOG.md` (this file).
+* New test files: `test_compat_fs_syscalls.cpp`, `test_screens.cpp`;
+  20 new unit tests overall (45 → 65).
+
+### Changed (docs / CI)
+
+* README status table, `docs/architecture.md` (module map, matrix
+  numbers, roadmap reality check) and `docs/platform-constraints.md`
+  section 6 now cite the v1.0.2 matrix counts
+  (79 = 31 emulated / 4 partial / 44 unsupported); the counts are pinned
+  by `matrix_counts_match_v1_0_2_release` so docs and code cannot drift.
+* Toolchain path documentation fixed: the ps5-payload-sdk release zip
+  installs the toolchain at `<sdk>/toolchain/prospero.cmake` (source
+  checkouts: `<sdk>/host/toolchain/`). README and development guide
+  previously documented only the source-checkout path.
+* CI PS5 configure step now accepts both SDK layouts.
+* Sanitizer command in the development guide includes
+  `src/android/binder/*.cpp` (previously missed).
+
+## [0.1.0] - initial baseline
+
+* Portable platform layer, Linux ABI dispatch experiment, capability
+  probes + runtime manager with structured blockers, image manifest +
+  SHA-256 + ext4 superblock probe, launcher UI + 8x8 font, guest fd
+  table + epoll/eventfd (first cut), bionic ELF inspection, in-process
+  Binder engine, APK structural probe, host CLI, PS5 payload build path,
+  CI (lint + host matrix + PS5 cross-build).
