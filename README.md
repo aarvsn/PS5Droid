@@ -16,30 +16,33 @@ Waydroid is used as an *architectural reference* only (see
 code is imported. Low-level console facts come from the open-source
 [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) ecosystem.
 
-## Current status (v1.0.7)
+## Current status (v1.0.8)
 
 | Area | Status |
 |---|---|
 | Portable platform layer (memory, threads, fs, IPC) | **Implemented and tested (host)** |
-| Linux ABI dispatch experiment (guest fd table with Linux `O_*` flags, `fcntl`, `fsync`, readiness-based epoll/eventfd, guest pipes, mmap/brk/mremap/madvise, futex, path-stat family, guest cwd, directory streams, `flock`, `memfd_create`, `ppoll`, `FIONREAD`, writev, uname, prctl, getuid/getgid, getppid, set_tid_address, clock_nanosleep, getrandom) | **Implemented and tested (host)** |
-| Compatibility matrix (80 syscalls: 57 emulated / 8 partial / 15 unsupported) | **Implemented and tested (host)** |
+| Linux ABI dispatch experiment (guest fd table with Linux `O_*` flags, `fcntl`, `fsync`, readiness-based epoll/eventfd, guest pipes, mmap/brk/mremap/madvise, futex, path-stat family, guest cwd, directory streams, `flock`, `memfd_create`, `ppoll`, `FIONREAD`, writev, uname, prctl, identity syscalls, set_tid_address, clock_nanosleep, getrandom, host-backed sockets, signal-state foundations, rlimits, scheduler state, `close_range`, `getcpu`) | **Implemented and tested (host)** |
+| Compatibility matrix (109 syscalls: 87 emulated / 14 partial / 8 unsupported) | **Implemented and tested (host)** |
 | Capability probes + runtime manager with structured blockers | **Implemented and tested (host)** |
 | Vulkan driver support (official: [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) — RADV Vulkan 1.4, ps5vk Vulkan 1.1) | **Support layer implemented and tested (host); payload link path implemented, NOT tested on console** |
+| ELF64 dynamic linker foundation (DT_NEEDED graph, dynsym lookup, RELA/REL/RELR, AArch64/x86_64 relocations, TLS layout, dlopen/dlsym/dlclose model) | **Implemented and tested (host)** |
+| Bionic re-hosting foundation (environment block, TLS modules, fixed-region allocator, runtime symbol hooks, auxv) | **Implemented and tested (host)** |
+| Android filesystem (path normalization, mount table, read-only ext4 reader, APK/native-library extraction, package metadata) | **Implemented and tested (host)** |
+| Binder hardening (bounded parcels, handle table, refcounts, death notifications, service manager transactions) | **Implemented and tested (host)** |
+| Graphics/audio architecture (validation Vulkan device, Android surface buffers, HWC/composition model, fences, audio format engine/null sink) | **Implemented and tested (host); no rendering or hardware audio output** |
 | Android image manifest + SHA-256 + read-only ext4 superblock probe + build.prop parser | **Implemented and tested (host)** |
 | APK inspection (binary AXML manifest parsing, STORED/fixed/dynamic-Huffman DEFLATE, ZIP entry extraction, native ABI detection, package name, app label, permissions & SDK levels) | **Implemented and tested (host)** |
 | Launcher UI model + 8x8 framebuffer font + shared screen builders | **Implemented and tested (host)** |
 | Native PS5 payload (`ps5droid.elf`, video-out + pad + probe/status/matrix/about screens) | **Implemented, NOT tested on console** |
 | PS5 PKG packaging | **Not implemented** (ELF-payload path only) |
-| Linux binary loading / bionic re-hosting (Milestone 4, real argv/envp/auxv stack layout) | **Implemented and tested (host)** |
-| Binder re-hosting (Milestone 5) | **Implemented and tested (host)** |
-| Audio output | **Not implemented** (explicitly reported unsupported) |
-| GPU-accelerated Android graphics | **Blocked** (Android compositor side: SurfaceFlinger / hwcomposer hosting; the GPU-driver side itself is covered by the official PS5_Vulkan support) |
+| Audio output | **Architecture + null sink implemented/tested; no hardware output** (explicitly reported) |
+| GPU-accelerated Android graphics | **Validation interfaces only** (no rendering; Android compositor / SurfaceFlinger hosting remains open; the GPU-driver side is covered by the official PS5_Vulkan support) |
 
 Build status: host build + unit tests green (gcc and clang, ASan/UBSan
 clean). The PS5 target is cross-built in CI, using the official
 open-source SDK.
 
-## Vulkan driver support (v1.0.7)
+## Vulkan driver support (v1.0.8)
 
 PS5Droid officially supports homebrew Vulkan drivers via the open-source
 [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) project: Mesa's
@@ -75,8 +78,11 @@ payload with the Vulkan driver".
 app/main.cpp (host CLI)          app/ps5_main.cpp (PS5 payload)
         ui/launcher + ui/bitmap_font + ui/screens (shared screen content)
    android/runtime_manager + android/image_manager (+ sha256, binder engine)
+        android/bionic_runtime + android/android_fs + android/apk_archive
+        android/audio_runtime + android/graphics_runtime
         compat/syscall_dispatch (Linux ABI experiment)
           compat/memory_compat + compat/ipc_compat + compat/fd_table
+          compat/net_compat + compat/elf_dynamic
              platform/ (posix backend | ps5 backend)
 ```
 
@@ -89,21 +95,28 @@ app/main.cpp (host CLI)          app/ps5_main.cpp (PS5 payload)
   `fcntl`, `fsync`, `flock`, guest pipes, directory streams, `memfd_create`,
   `ppoll`, readiness-based epoll/eventfd, path stat family with a tracked
   guest cwd, writev, uname, prctl, identity syscalls, `arch_prctl` bookkeeping,
-  affinity, set_tid_address/set_robust_list, clock_nanosleep, getrandom);
-  everything else returns `-ENOSYS` with an explanation. The verified
+  affinity, set_tid_address/set_robust_list, clock_nanosleep, getrandom,
+  host-backed AF_UNIX/AF_INET sockets, signal-state foundations, rlimits,
+  scheduler state, `close_range`, `getcpu`); everything else returns
+  `-ENOSYS` with an explanation. The verified
   Linux→FreeBSD number mapping (e.g. mmap 9→477) is data in
   `src/compat/linux_abi.h`.
 * **android/** — image handling (manifest, SHA-256, ext4 superblock
-  probe, build.prop parsing; no mounting is possible on Orbis), binary AXML
-  manifest inspection, the in-process Binder RPC engine, the Vulkan
-  driver support layer (`vulkan_driver`: official PS5_Vulkan metadata,
-  per-build classification, link-recipe facts), and the runtime manager
-  whose start attempt always reports structured, reasoned blockers today.
+  probe, build.prop parsing), binary AXML manifest inspection, a read-only
+  ext4 reader and Android mount/path layer, APK/native-library extraction,
+  the in-process Binder engine with bounded parcels and death
+  notifications, the Bionic re-hosting foundation (environment, TLS,
+  allocator, symbol hooks, auxv), the ELF dynamic linker foundation,
+  graphics/audio validation architecture, the Vulkan driver support layer
+  (`vulkan_driver`: official PS5_Vulkan metadata, per-build
+  classification, link-recipe facts), and the runtime manager whose start
+  attempt always reports structured, reasoned blockers today.
 * **ui/** — pad/keyboard-driven launcher model, a framebuffer font, and
   the shared screen builders (`ui/screens`) that turn runtime and
   matrix data into the exact lines both entry points render.
 
-Details: [`docs/architecture.md`](docs/architecture.md).
+Details: [`docs/architecture.md`](docs/architecture.md). Next steps:
+[`docs/roadmap.md`](docs/roadmap.md).
 
 ## Host build & test
 

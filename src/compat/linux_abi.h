@@ -57,9 +57,38 @@ enum LinuxErrno : int {
     kEnospc = 28,
     kEpipe = 32,
     kErange = 34,
+    kEnotempty = 39,
+    kEnametoolong = 36,
+    kEloop = 40,
     kEnosys = 38,
+    kEnolink = 67,
+    kEproto = 71,
+    kEoverflow = 75,
+    kEnotsock = 88,
+    kEdestaddrreq = 89,
+    kEmsgsize = 90,
+    kEnoprotoopt = 92,
+    kEprotonosupport = 93,
+    kEsocktnosupport = 94,
     kEopnotsupp = 95,
+    kEafnosupport = 97,
+    kEaddrinuse = 98,
+    kEaddrnotavail = 99,
+    kEnetdown = 100,
+    kEnetunreach = 101,
+    kEnetreset = 102,
+    kEconnaborted = 103,
+    kEconnreset = 104,
+    kEnobufs = 105,
+    kEisconn = 106,
+    kEnotconn = 107,
+    kEshutdown = 108,
     kEtimedout = 110,
+    kEconnrefused = 111,
+    kEhostunreach = 113,
+    kEalready = 114,
+    kEinprogress = 115,
+    kEstale = 116,
 };
 
 // ESPIPE (29) — identical value on Linux and FreeBSD; the seeks on
@@ -181,7 +210,58 @@ enum LinuxMemfdFlag : int {
 
 // ioctl(2) requests supported by the guest fd table.
 constexpr unsigned long kFionread = 0x541B;
+constexpr unsigned long kFionbio = 0x5421;
 constexpr unsigned long kTiocgwinsz = 0x5413;
+
+// ---------------------------------------------------------------------------
+// Signals (Linux x86_64 UAPI values). The compat layer records dispositions,
+// masks and a pending set; asynchronous delivery is NOT implemented.
+// ---------------------------------------------------------------------------
+
+constexpr int kNsig = 64;
+constexpr int kSigkill = 9;
+constexpr int kSigstop = 19;
+constexpr int kSigblock = 0;
+constexpr int kSigunblock = 1;
+constexpr int kSigmaskSet = 2;
+constexpr int kSsOnstack = 1;
+constexpr int kSsDisable = 2;
+constexpr uint32_t kSsAutodisarm = 0x80000000u;
+constexpr uint64_t kMinSigStkSz = 2048;
+
+// ---------------------------------------------------------------------------
+// Resource limits (getrlimit/setrlimit/prlimit64).
+// ---------------------------------------------------------------------------
+
+enum LinuxResource : int {
+    kRlimitCpu = 0,
+    kRlimitFsize = 1,
+    kRlimitData = 2,
+    kRlimitStack = 3,
+    kRlimitCore = 4,
+    kRlimitRss = 5,
+    kRlimitNproc = 6,
+    kRlimitNofile = 7,
+    kRlimitMemlock = 8,
+    kRlimitAs = 9,
+    kRlimitLocks = 10,
+    kRlimitSigpending = 11,
+    kRlimitMsgqueue = 12,
+    kRlimitNice = 13,
+    kRlimitRtprio = 14,
+    kRlimitRttime = 15,
+};
+
+constexpr uint64_t kRlimitInfinity = ~0ull;
+
+// sched_setscheduler policies.
+enum LinuxSchedPolicy : int {
+    kSchedOther = 0,
+    kSchedFifo = 1,
+    kSchedRr = 2,
+    kSchedBatch = 3,
+    kSchedIdle = 5,
+};
 
 // openat/newfstatat/unlinkat dirfd special values and flags (Linux x86_64 UAPI).
 enum LinuxAtFlag : int {
@@ -220,7 +300,11 @@ enum LinuxEpollOp : int {
 
 enum LinuxEpollEventBit : uint32_t {
     kEpollIn = 0x1,
+    kEpollPri = 0x2,
     kEpollOut = 0x4,
+    kEpollErr = 0x8,
+    kEpollHup = 0x10,
+    kEpollRdhup = 0x2000,
 };
 
 // access(2) mode values (POSIX-identical on both ABIs, kept for clarity).
@@ -252,6 +336,7 @@ enum LinuxSyscall : int {
     kClose = 3,
     kStat = 4,
     kFstat = 5,
+    kPoll = 7,
     kLseek = 8,
     kMmap = 9,
     kMprotect = 10,
@@ -259,6 +344,7 @@ enum LinuxSyscall : int {
     kBrk = 12,
     kRtSigaction = 13,
     kRtSigprocmask = 14,
+    kRtSigreturn = 15,
     kIoctl = 16,
     kPread64 = 17,
     kWritev = 20,
@@ -273,8 +359,18 @@ enum LinuxSyscall : int {
     kSocket = 41,
     kConnect = 42,
     kAccept = 43,
+    kSendto = 44,
+    kRecvfrom = 45,
+    kSendmsg = 46,
+    kRecvmsg = 47,
+    kShutdown = 48,
     kBind = 49,
     kListen = 50,
+    kGetsockname = 51,
+    kGetpeername = 52,
+    kSocketpair = 53,
+    kSetsockopt = 54,
+    kGetsockopt = 55,
     kClone = 56,
     kFork = 57,
     kVfork = 58,
@@ -292,19 +388,31 @@ enum LinuxSyscall : int {
     kUnlink = 87,
     kReadlink = 89,
     kGettimeofday = 96,
+    kGetrlimit = 97,
     kGetuid = 102,
     kGetgid = 104,
     kGeteuid = 107,
     kGetegid = 108,
     kGetppid = 110,
+    kRtSigpending = 127,
+    kRtSigtimedwait = 128,
+    kRtSigqueueinfo = 129,
     kSigaltstack = 132,
     kPersonality = 135,
+    kSchedSetparam = 142,
+    kSchedGetparam = 143,
+    kSchedSetscheduler = 144,
+    kSchedGetscheduler = 145,
+    kSchedGetPriorityMax = 146,
+    kSchedGetPriorityMin = 147,
     kPrctl = 157,
     kArchPrctl = 158,
+    kSetrlimit = 160,
+    kGettid = 186,
     kFutex = 202,
     kSchedSetaffinity = 203,
     kSchedGetaffinity = 204,
-    kGettid = 186,
+    kEpollCreate = 213,
     kGetdents64 = 217,
     kSetTidAddress = 218,
     kClockGettime = 228,
@@ -319,13 +427,18 @@ enum LinuxSyscall : int {
     kUnlinkat = 263,
     kPpoll = 271,
     kSetRobustList = 272,
+    kEventfd = 284,
+    kAccept4 = 288,
     kEventfd2 = 290,
     kEpollCreate1 = 291,
     kDup3 = 292,
     kPipe2 = 293,
     kInotifyInit1 = 294,
-    kMemfdCreate = 319,
+    kPrlimit64 = 302,
+    kGetcpu = 309,
     kGetrandom = 318,
+    kMemfdCreate = 319,
+    kCloseRange = 436,
 };
 
 // Support classification used by the compat matrix and the status reports.

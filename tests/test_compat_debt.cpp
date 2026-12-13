@@ -492,9 +492,19 @@ PS5DROID_TEST(ppoll_readiness_and_nval) {
     r = d.invoke(kPpoll, pp);
     CHECK_MSG(r.ret == 0 && empty.revents == 0, "ppoll must time out with no readiness");
 
+    // Closing the write end must surface POLLHUP on the read end even when
+    // the caller did not request POLLHUP explicitly.
     SyscallArgs cl{};
-    cl.a[0] = static_cast<uint64_t>(pipefds[0]);
-    d.invoke(kClose, cl);
     cl.a[0] = static_cast<uint64_t>(pipefds[1]);
+    d.invoke(kClose, cl);
+    PollFd hup{};
+    hup.fd = pipefds[0];
+    hup.events = 0;
+    pp.a[0] = reinterpret_cast<uint64_t>(&hup);
+    pp.a[2] = reinterpret_cast<uint64_t>(&zero);
+    r = d.invoke(kPpoll, pp);
+    CHECK_MSG(r.ret == 1 && (hup.revents & kPollHup) != 0,
+              "closed pipe writer must report POLLHUP");
+    cl.a[0] = static_cast<uint64_t>(pipefds[0]);
     d.invoke(kClose, cl);
 }

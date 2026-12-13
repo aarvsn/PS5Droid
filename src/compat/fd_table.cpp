@@ -2,6 +2,7 @@
 #include "compat/fd_table.h"
 
 #include <algorithm>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -294,6 +295,9 @@ class EpollFdEntry : public FdEntry {
             uint32_t requested = it->second.events;
             uint32_t ready = entry->readiness();
             uint32_t reported = ready & requested;
+            // Linux always reports EPOLLERR/EPOLLHUP regardless of the
+            // requested mask.
+            reported |= ready & (linux_abi::kEpollErr | linux_abi::kEpollHup);
             if (reported != 0 && count < maxevents) {
                 EpollEvent ev = it->second;
                 ev.events = reported;
@@ -322,13 +326,20 @@ class EventFdEntry : public FdEntry {
             set_err(err, linux_abi::kEinval);
             return -1;
         }
-        std::lock_guard<std::mutex> lock(mutex_);
-        uint64_t val;
-        if (semaphore_) {
-            if (counter_ == 0) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (counter_ == 0) {
+            if (nonblock_) {
                 set_err(err, linux_abi::kEagain);
                 return -1;
             }
+            condition_.wait(lock, [&]() { return closed_ || counter_ > 0; });
+            if (closed_ || counter_ == 0) {
+                set_err(err, linux_abi::kEagain);
+                return -1;
+            }
+        }
+        uint64_t val;
+        if (semaphore_) {
             val = 1;
             --counter_;
         } else {
@@ -347,11 +358,16 @@ class EventFdEntry : public FdEntry {
         uint64_t val = 0;
         std::memcpy(&val, buf, sizeof(uint64_t));
         std::lock_guard<std::mutex> lock(mutex_);
+        if (closed_) {
+            set_err(err, linux_abi::kEbadf);
+            return -1;
+        }
         if (val > linux_abi::kEventfdMax - counter_) {
             set_err(err, linux_abi::kEinval);
             return -1;
         }
         counter_ += val;
+        condition_.notify_all();
         return sizeof(uint64_t);
     }
 
@@ -367,7 +383,9 @@ class EventFdEntry : public FdEntry {
     }
     void close() override {
         std::lock_guard<std::mutex> lock(mutex_);
+        closed_ = true;
         counter_ = 0;
+        condition_.notify_all();
     }
 
     uint32_t readiness() const override {
@@ -385,10 +403,18 @@ class EventFdEntry : public FdEntry {
         semaphore_ = on;
     }
 
+    void set_nonblocking(bool on) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        nonblock_ = on;
+    }
+
   private:
     mutable std::mutex mutex_;
+    std::condition_variable condition_;
     uint64_t counter_ = 0;
     bool semaphore_ = false;
+    bool nonblock_ = false;
+    bool closed_ = false;
 };
 
 // ---------------------------------------------------------------------------
@@ -488,11 +514,14 @@ class PipeFdEntry : public FdEntry {
         std::lock_guard<std::mutex> lock(state_->mutex);
         uint32_t r = 0;
         if (!is_writer_) {
-            if (!state_->buffer.empty() || state_->writer_closed)
+            if (!state_->buffer.empty())
                 r |= linux_abi::kEpollIn;
+            if (state_->writer_closed)
+                r |= linux_abi::kEpollHup;
+        } else if (state_->reader_closed) {
+            r |= linux_abi::kEpollErr;
         } else {
-            if (!state_->reader_closed)
-                r |= linux_abi::kEpollOut;
+            r |= linux_abi::kEpollOut;
         }
         return r;
     }
@@ -736,8 +765,24 @@ CompatFdTable::~CompatFdTable() {
 
 int CompatFdTable::allocate_fd_locked(int minfd) {
     int fd = minfd < 0 ? 0 : minfd;
-    while (table_.count(fd) != 0)
+    while (table_.count(fd) != 0) {
         ++fd;
+        if (fd >= kMaxGuestFds)
+            return -1;
+    }
+    if (fd >= kMaxGuestFds)
+        return -1;
+    return fd;
+}
+
+int CompatFdTable::install_entry(std::shared_ptr<FdEntry> entry, int fd_flags) {
+    if (!entry)
+        return -linux_abi::kEfault;
+    std::lock_guard<std::mutex> lock(mutex_);
+    int fd = allocate_fd_locked();
+    if (fd < 0)
+        return -linux_abi::kEmfile;
+    table_[fd] = TableSlot{std::move(entry), fd_flags};
     return fd;
 }
 
@@ -778,6 +823,8 @@ int CompatFdTable::open_file(const std::string& path, int flags, int mode) {
     if (is_dir) {
         std::lock_guard<std::mutex> lock(mutex_);
         int fd = allocate_fd_locked();
+        if (fd < 0)
+            return -kEmfile;
         auto entry = std::make_shared<DirFdEntry>(path);
         entry->set_status_flags(flags);
         table_[fd] = TableSlot{entry, 0};
@@ -805,6 +852,10 @@ int CompatFdTable::open_file(const std::string& path, int flags, int mode) {
 
     std::lock_guard<std::mutex> lock(mutex_);
     int fd = allocate_fd_locked();
+    if (fd < 0) {
+        fclose(fp);
+        return -kEmfile;
+    }
     auto entry = std::make_shared<FileFdEntry>(path, fp);
     entry->set_status_flags(flags);
     table_[fd] = TableSlot{entry, 0};
@@ -814,6 +865,8 @@ int CompatFdTable::open_file(const std::string& path, int flags, int mode) {
 int CompatFdTable::create_epoll() {
     std::lock_guard<std::mutex> lock(mutex_);
     int fd = allocate_fd_locked();
+    if (fd < 0)
+        return -linux_abi::kEmfile;
     table_[fd] = TableSlot{std::make_shared<EpollFdEntry>(this), 0};
     return fd;
 }
@@ -822,11 +875,16 @@ int CompatFdTable::create_eventfd(uint64_t initval, int flags) {
     using namespace linux_abi;
     if (initval > kEventfdMax)
         return -kEinval;
+    if ((flags & ~(kEfdSemaphore | kEfdNonblock | kEfdCloexec)) != 0)
+        return -kEinval;
 
     std::lock_guard<std::mutex> lock(mutex_);
     int fd = allocate_fd_locked();
+    if (fd < 0)
+        return -kEmfile;
     auto entry = std::make_shared<EventFdEntry>(initval);
     entry->set_semaphore((flags & kEfdSemaphore) != 0);
+    entry->set_nonblocking((flags & kEfdNonblock) != 0);
     int fd_flags = (flags & kEfdCloexec) ? kFdCloexec : 0;
     table_[fd] = TableSlot{entry, fd_flags};
     return fd;
@@ -839,6 +897,8 @@ int CompatFdTable::create_memfd(const std::string& name, int flags) {
 
     std::lock_guard<std::mutex> lock(mutex_);
     int fd = allocate_fd_locked();
+    if (fd < 0)
+        return -kEmfile;
     auto entry = std::make_shared<MemFdEntry>(name);
     int fd_flags = (flags & kMemfdCloexec) ? kFdCloexec : 0;
     table_[fd] = TableSlot{entry, fd_flags};
@@ -856,8 +916,14 @@ int CompatFdTable::create_pipe(int pipefds[2], int flags) {
 
     std::lock_guard<std::mutex> lock(mutex_);
     int rfd = allocate_fd_locked();
+    if (rfd < 0)
+        return -linux_abi::kEmfile;
     table_[rfd] = TableSlot{read_entry, 0};
     int wfd = allocate_fd_locked();
+    if (wfd < 0) {
+        table_.erase(rfd);
+        return -linux_abi::kEmfile;
+    }
     table_[wfd] = TableSlot{write_entry, 0};
 
     pipefds[0] = rfd;
@@ -966,6 +1032,11 @@ int CompatFdTable::poll(PollFd* fds, int nfds, int timeout_ms, int* err) {
             }
             uint32_t mask = entry->readiness();
             int16_t re = 0;
+            // Linux reports POLLERR/POLLHUP even when they were not requested.
+            if ((mask & kEpollErr) != 0)
+                re = static_cast<int16_t>(re | kPollErr);
+            if ((mask & kEpollHup) != 0)
+                re = static_cast<int16_t>(re | kPollHup);
             if ((mask & kEpollIn) != 0 && (fds[i].events & kPollIn) != 0)
                 re = static_cast<int16_t>(re | kPollIn);
             if ((mask & kEpollOut) != 0 && (fds[i].events & kPollOut) != 0)
@@ -1073,20 +1144,26 @@ int CompatFdTable::dup(int oldfd) {
 }
 
 int CompatFdTable::dup2(int oldfd, int newfd) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    auto it = table_.find(oldfd);
-    if (it == table_.end() || newfd < 0)
-        return -1;
-    if (oldfd == newfd)
-        return newfd;
-    auto existing = table_.find(newfd);
-    if (existing != table_.end()) {
-        if (existing->second.entry.use_count() == 1)
-            release_locks_locked(existing->second.entry.get());
-        existing->second.entry->close();
+    std::shared_ptr<FdEntry> replaced;
+    bool replaced_last = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = table_.find(oldfd);
+        if (it == table_.end() || newfd < 0 || newfd >= kMaxGuestFds)
+            return -1;
+        if (oldfd == newfd)
+            return newfd;
+        auto existing = table_.find(newfd);
+        if (existing != table_.end()) {
+            replaced_last = existing->second.entry.use_count() == 1;
+            replaced = existing->second.entry;
+            if (replaced_last)
+                release_locks_locked(replaced.get());
+        }
+        table_[newfd] = TableSlot{it->second.entry, 0};
     }
-    auto entry = it->second.entry;
-    table_[newfd] = TableSlot{entry, 0};
+    if (replaced_last)
+        replaced->close();
     return newfd;
 }
 
@@ -1095,6 +1172,8 @@ int CompatFdTable::dup_minfd_locked(int oldfd, int minfd, bool cloexec) {
     if (it == table_.end() || minfd < 0)
         return -linux_abi::kEbadf;
     int newfd = allocate_fd_locked(minfd);
+    if (newfd < 0)
+        return -linux_abi::kEmfile;
     int fd_flags = cloexec ? linux_abi::kFdCloexec : 0;
     table_[newfd] = TableSlot{it->second.entry, fd_flags};
     return newfd;
@@ -1146,16 +1225,25 @@ int CompatFdTable::fcntl(int fd, int cmd, uint64_t arg) {
 }
 
 int CompatFdTable::close(int fd) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    auto it = table_.find(fd);
-    if (it == table_.end())
-        return -1;
-    // flock locks belong to the open file description: dup'ed fds share it,
-    // so release only when the last descriptor referencing the entry closes.
-    if (it->second.entry.use_count() == 1)
-        release_locks_locked(it->second.entry.get());
-    it->second.entry->close();
-    table_.erase(it);
+    std::shared_ptr<FdEntry> entry;
+    bool last_reference = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = table_.find(fd);
+        if (it == table_.end())
+            return -1;
+        last_reference = it->second.entry.use_count() == 1;
+        entry = it->second.entry;
+        if (last_reference)
+            release_locks_locked(entry.get());
+        table_.erase(it);
+    }
+    // Close the underlying object only for the last descriptor. Duplicates
+    // share one open file description (and epoll/pipe state), so closing one
+    // must not invalidate the others. The table lock is released first to
+    // avoid a lock-order inversion with epoll's own mutex.
+    if (last_reference)
+        entry->close();
     return 0;
 }
 

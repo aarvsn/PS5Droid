@@ -28,7 +28,9 @@ jobs:
                    CHANGELOG.md \
                    docs/architecture.md docs/platform-constraints.md \
                    docs/waydroid-analysis.md docs/development.md \
-                   .clang-format .gitignore; do
+                   docs/elf-loader.md docs/bionic-runtime.md \
+                   docs/filesystem.md docs/binder.md docs/graphics-audio.md \
+                   docs/roadmap.md .clang-format .gitignore; do
             test -f "$f" || { echo "missing required file: $f"; exit 1; }
           done
           ! grep -RInE 'fake (SDK|implementation)|return success; *// *placeholder|TODO: pretend' src tests

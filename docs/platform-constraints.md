@@ -115,47 +115,80 @@ Consequences (all encoded in `src/compat/linux_abi.h` and tested in
   in the verified set).
 * **[VERIFIED-TEST]** Threads, mutex/condvar, and a futex-like
   wait/wake registry work on host (`tests/test_platform_threads.cpp`).
-* **[ASSUMPTION/DESIGN]** Linux signal semantics (`rt_sigaction` etc.)
-  are NOT implementable on Orbis in the near term; bionic's signal-heavy
-  paths are a known risk. The compat layer returns `-ENOSYS` for the
-  signal family.
+* **[VERIFIED-TEST]** The v1.0.8 compat layer implements signal-state
+  foundations on host: `rt_sigaction` dispositions (with SIGKILL/SIGSTOP
+  validation), `rt_sigprocmask` masks, `rt_sigpending`, `kill`/`tgkill`
+  pending recording, and `sigaltstack` validation. No asynchronous signal
+  delivery exists (no signal frame), so `rt_sigreturn`,
+  `rt_sigtimedwait` and `rt_sigqueueinfo` still return `-ENOSYS`.
+  bionic's signal-heavy paths remain a known risk on Orbis.
 
-## 6. Linux ABI compatibility matrix (v1.0.7)
+## 6. Linux ABI compatibility matrix (v1.0.8)
 
 Authoritative live output: `./build/ps5droid-host --matrix`. Summary of
-the 80 tracked syscalls:
+the 109 tracked syscalls:
 
-* **EMULATED (57)** — real in-process behavior, unit tested:
-  memory (`mmap`, `brk`, `madvise`), clocks (`clock_gettime`,
-  `clock_getres`, `gettimeofday`, `nanosleep`, `clock_nanosleep`,
-  `sched_yield`), identity (`getpid`, `gettid`, `getuid`, `getgid`,
-  `geteuid`, `getegid`, `getppid`), system & process (`uname`, `prctl`,
-  `personality`, `set_tid_address`, `set_robust_list`,
-  `sched_setaffinity`, `sched_getaffinity`, `wait4`, `exit`,
-  `exit_group`), the guest fd table family (`read`, `write`, `writev`,
-  `open`, `openat`, `close`, `lseek`, `pread64`, `fstat`, `dup`, `dup2`,
-  `dup3`, `pipe2`, `fcntl`, `fsync`, `flock`, `getdents64`,
-  `memfd_create`, `epoll_create1`, `epoll_ctl`, `epoll_wait`,
-  `eventfd2`), the path family (`stat`, `newfstatat`, `unlinkat`,
-  `access`, `readlink`, `mkdir`, `unlink`, `getcwd`, `chdir`)
-* **PARTIAL (8)** — implemented with documented restrictions:
+* **EMULATED (87)** — real in-process behavior, unit tested:
+  * memory and process: `mmap`, `brk`, `madvise`, `sched_yield`,
+    `sched_setaffinity`, `sched_getaffinity`, `set_tid_address`,
+    `set_robust_list`, `personality`, `uname`, `prctl`, `getpid`,
+    `gettid`, `getuid`, `getgid`, `geteuid`, `getegid`, `getppid`,
+    `exit`, `exit_group`, `wait4`;
+  * clocks and limits: `clock_gettime`, `clock_getres`, `gettimeofday`,
+    `nanosleep`, `clock_nanosleep`, `getrandom` (partial), `getrlimit`,
+    `setrlimit`, `prlimit64`, `getcpu`;
+  * scheduler state: `sched_getscheduler`, `sched_setscheduler`,
+    `sched_getparam`, `sched_setparam`, `sched_get_priority_max`,
+    `sched_get_priority_min`;
+  * guest fd table: `read`, `write`, `writev`, `open`, `openat`, `close`,
+    `lseek`, `pread64`, `fstat`, `dup`, `dup2`, `dup3`, `pipe2`, `fcntl`,
+    `fsync`, `flock`, `getdents64`, `memfd_create`, `ioctl` (partial),
+    `epoll_create`, `epoll_create1`, `epoll_ctl`, `epoll_wait`,
+    `eventfd`, `eventfd2`, `poll`, `ppoll` (partial), `close_range`;
+  * path family: `stat`, `newfstatat`, `access`, `readlink`, `mkdir`,
+    `unlink`, `unlinkat`, `getcwd`, `chdir`;
+  * sockets (host-backed, Linux sockaddr layouts): `socket`, `socketpair`,
+    `bind`, `connect`, `listen`, `accept`, `accept4`, `sendto`,
+    `recvfrom`, `sendmsg`, `recvmsg`, `shutdown`, `getsockname`,
+    `getpeername`, `setsockopt`, `getsockopt`;
+  * signal-state foundations (PARTIAL, recorded but not delivered):
+    `rt_sigaction`, `rt_sigprocmask`, `rt_sigpending`, `kill`, `tgkill`,
+    `sigaltstack`.
+
+* **PARTIAL (14)** — implemented with documented restrictions:
   `munmap` (whole mappings only), `mprotect` (R/W only; PROT_EXEC not
   granted), `mremap` (in-place shrink and `MREMAP_MAYMOVE` grow only),
-  `futex` (WAIT/WAKE + PRIVATE flag only), `getrandom` (host
-  `/dev/urandom`; pool distinction not modeled), `arch_prctl` (FS/GS
-  values recorded; no real TLS base switch), `ioctl` (`FIONREAD` only),
-  `ppoll` (readiness polling; no signal mask semantics)
-* **UNSUPPORTED (15)** — return `-ENOSYS` with an explanatory note. The
-  hard blockers remain `clone/fork/vfork/execve` (no process creation for
-  payloads), the socket family (`socket`, `connect`, `accept`, `bind`,
-  `listen`), the signal family (`rt_sigaction`, `rt_sigprocmask`, `kill`,
-  `sigaltstack`, `tgkill`), and `inotify_init1`.
+  `futex` (WAIT/WAKE + PRIVATE only), `getrandom` (host `/dev/urandom`;
+  pool distinction not modeled), `arch_prctl` (FS/GS values recorded; no
+  real TLS base switch), `ioctl` (`FIONREAD`/`FIONBIO` on supported
+  descriptors; `TIOCGWINSZ` remains ENOTTY), `ppoll` (readiness only; no
+  signal mask semantics), and the six signal-state entries above (no
+  asynchronous delivery).
+
+* **UNSUPPORTED (8)** — return `-ENOSYS` with an explanatory note:
+  `rt_sigreturn`, `rt_sigtimedwait`, `rt_sigqueueinfo`, `clone`, `fork`,
+  `vfork`, `execve`, `inotify_init1`. The hard process-creation blockers
+  remain `clone/fork/vfork/execve`; signal delivery needs a frame and
+  asynchronous context that the single-process model does not have.
 
 `getpid` returns the emulation-context id and `gettid` the platform
 thread id — single-process model, documented in
 `src/compat/syscall_dispatch.h`. The counts are pinned by
-`tests/test_compat_matrix.cpp` (`matrix_counts_match_v1_0_7_release`)
+`tests/test_compat_matrix.cpp` (`matrix_counts_match_v1_0_8_release`)
 so docs and code cannot drift silently.
+
+Socket note: `socket`/`bind`/`connect`/`listen`/`accept`/`sendto`/
+`recvfrom`/`sendmsg`/`recvmsg`/`shutdown`/`getsockname`/`getpeername`/
+`setsockopt`/`getsockopt` execute on real host sockets behind guest
+descriptors, with Linux↔host sockaddr translation and Linux error
+codes. `sendmsg`/`recvmsg` reject ancillary (`SCM_*`) data with
+`EOPNOTSUPP` instead of silently dropping it. This is host socket
+emulation, not Orbis networking validation.
+
+Signal note: dispositions, blocked masks, pending sets and alternate
+stacks are validated and recorded per emulation context; `kill`/`tgkill`
+record pending signals but never deliver them. `rt_sigreturn`,
+`rt_sigtimedwait` and `rt_sigqueueinfo` remain unsupported.
 
 ## 7. Filesystem
 
@@ -168,9 +201,14 @@ so docs and code cannot drift silently.
 * **[ASSUMPTION]** writable paths for payloads (e.g. `/data`,
   `/user/homebrew` per the toolchain's `CMAKE_INSTALL_PREFIX`) need a
   console probe before image storage design.
+* **[VERIFIED-TEST]** v1.0.8 adds a read-only ext4 reader
+  (`android/android_fs.cpp`: extents, indirect maps, 64-bit groups,
+  directories, symlinks), safe guest-path/mount resolution, permission
+  checks and CRC-checked APK/native-library extraction
+  (`android/apk_archive.cpp`).
 * **Constraint**: no loop devices, no FUSE, no ext4 driver → Android
-  ext4 images can be *read* (superblock probe implemented in
-  `image_manager.cpp`) but not mounted.
+  ext4 images are read through the in-process reader (plus the existing
+  superblock probe in `image_manager.cpp`), not kernel-mounted.
 
 ## 8. IPC and networking
 
@@ -183,6 +221,11 @@ so docs and code cannot drift silently.
 * **[VERIFIED-TEST]** SPSC ring + block allocator (Binder-style
   transaction buffers) work cross-thread on host
   (`tests/test_ipc_ring.cpp`).
+* **[VERIFIED-TEST]** Host-backed Linux socket emulation (AF_UNIX/
+  AF_INET/AF_INET6, sockaddr translation, sendmsg/recvmsg, options) and
+  the in-process Binder engine with bounded parcels and death
+  notifications are tested on host (`test_compat_net.cpp`,
+  `test_binder_extended.cpp`).
 * **Constraint**: no binder/binderfs, no shared `/dev` IPC devices; any
   Android IPC must be re-hosted in-process.
 
@@ -204,7 +247,7 @@ so docs and code cannot drift silently.
   Khronos EGL/GLES2 headers are bundled in the SDK; an SDL2 port (zlib)
   exists.
 * **[VERIFIED-SOURCE]** A homebrew Vulkan driver exists and is
-  PS5Droid's officially supported driver family since v1.0.7:
+  PS5Droid's officially supported driver family since v1.0.7 (unchanged in v1.0.8):
   [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan)
   (GPL-3.0-or-later) builds Mesa's RADV from its PS5_Mesa fork
   (Mesa 26.2.0, `-Dradv-winsys=ps5`) reporting **Vulkan 1.4**; the
@@ -223,9 +266,15 @@ so docs and code cannot drift silently.
   Android compositor side (SurfaceFlinger / hwcomposer) remains
   open regardless of the driver (see the `graphics_compositor`
   blocker in `src/android/runtime_manager.cpp`).
-* **[VERIFIED-SOURCE]** `libSceAudioOut` stub symbols exist; PS5Droid has
-  no audio design yet and reports audio as explicitly unsupported
-  (`platform/audio.h`).
+* **[VERIFIED-SOURCE]** `libSceAudioOut` stub symbols exist. v1.0.8 adds
+  a stream-oriented `platform::AudioDevice` interface, format
+  negotiation/sample conversion/channel mapping and a host null sink
+  (`android/audio_runtime.cpp`); no hardware audio output exists, and the
+  PS5 `libSceAudioOut` backend is not implemented.
+* **[VERIFIED-TEST]** Graphics validation architecture
+  (`android/graphics_runtime.cpp`): capability reporting, Android surface
+  buffer queue, Vulkan validation device, HWC/composition model and
+  fences. It does not render or claim HWC/SurfaceFlinger hardware.
 * **[VERIFIED-SOURCE]** `sceSystemServiceHideSplashScreen` and
   `sceKernelSendNotificationRequest` are used by SDK samples.
 
@@ -245,15 +294,22 @@ so docs and code cannot drift silently.
 
 ## 11. Implications for running Android (Milestones 4-6 outlook)
 
-1. bionic binaries: ELF x86_64 is the *right format* on paper, but bionic
-   executables link against Linux-specific ELF/TLS/auxv layouts and issue
-   Linux syscalls directly — both blocked without the (incomplete) compat
-   layer and a loader PS5Droid does not have yet.
+1. bionic binaries: v1.0.8 has an ELF64 dynamic-linker foundation
+   (dependency graph, symbol lookup, RELA/REL/RELR, AArch64/x86_64
+   relocations, static TLS) and a Bionic runtime foundation (environment,
+   TLS, allocator, auxv) tested on host. Symbol versioning, linker
+   namespaces, ifunc execution and host-register TLS switching remain
+   open.
 2. ART: needs JIT (exec pages), futex, robust threads, and a full fd
-   table — all open items; see `docs/architecture.md` for the plan.
+   table — futex/fd-table work exists, but JIT/executable mappings,
+   asynchronous signals and process creation remain open; see
+   `docs/architecture.md`.
 3. Binder, servicemanager, SurfaceFlinger: absent kernel driver and
-   compositor; in-process re-hosting is the only route
-   (`src/android/binder/binder_protocol.h`).
+   compositor; the in-process Binder engine (bounded parcels, refcounts,
+   death notifications) and graphics/HWC validation model are host
+   foundations, not kernel/compositor re-hosting
+   (`src/android/binder/binder_protocol.h`,
+   `src/android/graphics_runtime.cpp`).
 
 None of this means "impossible" — it means each item is a concrete,
 testable work item, and nothing in this repository claims Android

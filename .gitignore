@@ -8,3 +8,4 @@ build-*/
 *.pkg
 .cache/
 compile_commands.json
+/ps5droid_*/

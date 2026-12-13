@@ -10,6 +10,7 @@
 // pointers (single-process emulation model).
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -23,6 +24,27 @@ namespace compat {
 
 struct SyscallArgs {
     uint64_t a[6];
+};
+
+// Linux x86_64 struct sigaction (rt_sigaction payload, 32 bytes).
+struct KernelSigaction {
+    uint64_t handler = 0;
+    uint64_t flags = 0;
+    uint64_t restorer = 0;
+    uint64_t mask = 0;
+};
+
+// Linux x86_64 struct rlimit and stack_t payloads.
+struct KernelRlimit {
+    uint64_t cur = 0;
+    uint64_t max = 0;
+};
+
+struct KernelSigaltstack {
+    uint64_t sp = 0;
+    uint64_t size = 0;
+    int32_t flags = 0;
+    uint32_t pad = 0;
 };
 
 struct DispatchResult {
@@ -72,6 +94,19 @@ class SyscallDispatch {
     uint64_t gs_base_ = 0;
     uint64_t robust_list_ = 0;
     size_t robust_list_len_ = 0;
+
+    // Signal state (foundations): dispositions, blocked mask, pending set and
+    // the alternate stack. Delivery is not implemented; see linux_abi notes.
+    std::array<KernelSigaction, linux_abi::kNsig + 1> sig_actions_{};
+    uint64_t sig_blocked_ = 0;
+    uint64_t sig_pending_ = 0;
+    KernelSigaltstack altstack_{};
+    bool altstack_valid_ = false;
+
+    // Resource limits and scheduler state for the single-process model.
+    std::array<KernelRlimit, 16> rlimits_{};
+    int sched_policy_ = linux_abi::kSchedOther;
+    int sched_priority_ = 0;
 };
 
 } // namespace compat

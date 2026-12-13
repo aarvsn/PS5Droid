@@ -222,12 +222,14 @@ StartAttempt RuntimeManager::attempt_start() {
                          "have no process-creation API (no fork/exec surface in the "
                          "ps5-payload-sdk libc; processes exist only via the ELF loader)."});
     attempt.blockers.push_back(Blocker{
-        "binder", "In-process Binder RPC engine implemented (Milestone 5); kernel /dev/binder "
-                  "device driver absent on FreeBSD/Orbis kernel."});
+        "binder", "In-process Binder RPC engine with bounded parcels, refcounts and death "
+                  "notifications implemented (v1.0.8); kernel /dev/binder device driver absent "
+                  "on FreeBSD/Orbis kernel."});
     attempt.blockers.push_back(Blocker{
         "filesystem_layout", "Android images are ext4 (system.img/vendor.img). Orbis exposes "
-                             "no loop devices, no FUSE and no ext4 driver; images and APKs can be "
-                             "inspected read-only (image_manager) but not mounted."});
+                             "no loop devices, no FUSE and no ext4 driver; a read-only ext4 "
+                             "reader, Android mount abstraction and CRC-checked APK/native-lib "
+                             "extraction work on host, but images are not mounted."});
     attempt.blockers.push_back(
         Blocker{"graphics_compositor",
                 "GPU driver side is covered since v1.0.7 by the officially supported "
@@ -239,8 +241,9 @@ StartAttempt RuntimeManager::attempt_start() {
                 "Vulkan-backed Android surface stack on that driver is untested."});
     attempt.blockers.push_back(
         Blocker{"bionic_runtime",
-                "Bionic ELF loader & auxv stack staging researched and verified (Milestone 4); "
-                "full dynamic linker namespaces remain un-hosted."});
+                "Bionic runtime foundation (environment, static TLS, allocator, auxv) and an "
+                "ELF64 dynamic-linker foundation work on host (v1.0.8); full bionic linker "
+                "namespaces, symbol versioning and host-register TLS switching remain un-hosted."});
 
     attempt.phase_after = RuntimePhase::kBlocked;
     phase_ = RuntimePhase::kBlocked;

@@ -16,7 +16,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(ps5droid
-    VERSION 1.0.7
+    VERSION 1.0.8
     DESCRIPTION "PS5Droid - native Android runtime research for PS5"
     LANGUAGES C CXX)
 
@@ -134,12 +134,20 @@ add_library(ps5droid_core STATIC
     src/compat/syscall_dispatch.cpp
     src/compat/ipc_compat.cpp
     src/compat/fd_table.cpp
+    src/compat/net_compat.cpp
     src/compat/bionic_loader.cpp
+    src/compat/elf_dynamic.cpp
     src/android/sha256.cpp
     src/android/image_manager.cpp
     src/android/runtime_manager.cpp
     src/android/vulkan_driver.cpp
+    src/android/bionic_runtime.cpp
+    src/android/android_fs.cpp
+    src/android/apk_archive.cpp
+    src/android/audio_runtime.cpp
+    src/android/graphics_runtime.cpp
     src/android/binder/binder_engine.cpp
+    src/android/binder/parcel.cpp
     src/ui/launcher.cpp
     src/ui/bitmap_font.cpp
     src/ui/screens.cpp
@@ -175,6 +183,13 @@ if(PS5DROID_BUILD_TESTS AND PS5DROID_BUILD_HOST AND NOT PROSPERO)
         tests/test_compat_dispatch.cpp
         tests/test_compat_matrix.cpp
         tests/test_compat_fs_syscalls.cpp
+        tests/test_compat_net.cpp
+        tests/test_compat_signals.cpp
+        tests/test_elf_dynamic.cpp
+        tests/test_bionic_runtime.cpp
+        tests/test_android_fs.cpp
+        tests/test_binder_extended.cpp
+        tests/test_graphics_audio.cpp
         tests/test_compat_debt.cpp
         tests/test_ipc_ring.cpp
         tests/test_image_manager.cpp
@@ -188,6 +203,8 @@ if(PS5DROID_BUILD_TESTS AND PS5DROID_BUILD_HOST AND NOT PROSPERO)
     target_include_directories(ps5droid_tests PRIVATE tests src)
     target_link_libraries(ps5droid_tests PRIVATE ps5droid_core)
     target_compile_options(ps5droid_tests PRIVATE -Wall -Wextra)
+    target_compile_definitions(ps5droid_tests PRIVATE
+        PS5DROID_TEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 
     add_test(NAME ps5droid_unit_tests
              COMMAND ps5droid_tests

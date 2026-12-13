@@ -70,6 +70,38 @@ PS5DROID_TEST(fd_table_lowest_free_allocation) {
     ps5droid::platform::remove_file(c);
 }
 
+PS5DROID_TEST(fd_table_dup_close_keeps_shared_description) {
+    CompatFdTable table;
+    std::string path = "test_fd_dup_close.tmp";
+    int fd = table.open_file(path, 0x40 | 0x200 | 0x2, 0644);
+    CHECK_MSG(fd >= 3, "open_file failed");
+    const char* msg = "shared";
+    CHECK_MSG(table.write(fd, msg, strlen(msg)) == static_cast<int64_t>(strlen(msg)),
+              "write failed");
+    int dup_fd = table.dup(fd);
+    CHECK_MSG(dup_fd >= 3, "dup failed");
+    CHECK_MSG(table.close(fd) == 0, "close original failed");
+    CHECK_MSG(table.lseek(dup_fd, 0, 0) == 0, "duplicate lost the shared offset");
+    char buf[16] = {0};
+    CHECK_MSG(table.read(dup_fd, buf, sizeof(buf)) == static_cast<int64_t>(strlen(msg)),
+              "duplicate became unreadable after closing the original");
+    CHECK_MSG(strcmp(buf, msg) == 0, "duplicate data mismatch");
+    CHECK_MSG(table.close(dup_fd) == 0, "close duplicate failed");
+    ps5droid::platform::remove_file(path);
+}
+
+PS5DROID_TEST(fd_table_rejects_out_of_range_targets) {
+    using namespace ps5droid::linux_abi;
+    CompatFdTable table;
+    int fd = table.dup(1);
+    CHECK_MSG(fd >= 3, "dup of stdout failed");
+    CHECK_MSG(table.dup2(fd, CompatFdTable::kMaxGuestFds) == -1,
+              "dup2 accepted a descriptor above the ceiling");
+    CHECK_MSG(table.fcntl(fd, kFDupfd, CompatFdTable::kMaxGuestFds) < 0,
+              "F_DUPFD accepted a minimum above the ceiling");
+    CHECK_MSG(table.close(fd) == 0, "close failed");
+}
+
 PS5DROID_TEST(fd_table_fcntl_and_flags) {
     using namespace ps5droid::linux_abi;
     CompatFdTable table;
