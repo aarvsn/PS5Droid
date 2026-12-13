@@ -1,6 +1,6 @@
 # Development Guide
 
-Current release: **v1.0.7** (see `CHANGELOG.md` and `src/version.h`).
+Current release: **v1.0.8** (see `CHANGELOG.md` and `src/version.h`).
 
 ## 1. Repository layout
 
@@ -17,7 +17,7 @@ Make.
 cmake -B build -G Ninja
 cmake --build build
 ctest --test-dir build --output-on-failure   # runs the unit suite
-./build/ps5droid-tests                       # direct run, verbose
+./build/ps5droid_tests                       # direct run, verbose
 ./build/ps5droid-host                        # capability probes + ABI demo
 ./build/ps5droid-host --matrix               # full Linux ABI matrix
 ./build/ps5droid-host --vulkan               # official Vulkan driver support report
@@ -25,16 +25,38 @@ ctest --test-dir build --output-on-failure   # runs the unit suite
 ./build/ps5droid-host --version              # release version
 ```
 
+v1.0.8 adds focused suites for the Linux socket/signal ABI, the ELF
+dynamic loader, the Bionic runtime, the Android filesystem/APK layer,
+hardened Binder, and graphics/audio architecture. The full suite is
+currently **153 tests** (`./build/ps5droid_tests`).
+
 Sanitizer run (recommended before commits; caught real bugs in this
 repo):
 
 ```sh
 g++ -g -O1 -fsanitize=address,undefined -std=c++17 \
-    -Isrc -Itests tests/*.cpp src/platform/*.cpp src/compat/*.cpp \
+    -Isrc -Itests -DPS5DROID_TEST_FIXTURE_DIR="\"$PWD/tests/fixtures\"" \
+    tests/*.cpp src/platform/*.cpp src/compat/*.cpp \
     src/android/*.cpp src/android/binder/*.cpp src/ui/*.cpp \
-    -o /tmp/ps5d_tests_asan
+    -o /tmp/ps5d_tests_asan -lpthread
 /tmp/ps5d_tests_asan
 ```
+
+Note: the project is C++17/CMake, not Rust; `cargo check`/`cargo test`
+do not apply. The supported build commands are the CMake/Ninja/CTest
+commands above. clang-format 23 is the CI formatter:
+
+```sh
+find src tests -name '*.cpp' -o -name '*.h' | sort | \
+  xargs clang-format --dry-run --Werror
+```
+
+Roadmap and deferred work: [`roadmap.md`](roadmap.md).
+
+Deeper notes: [`elf-loader.md`](elf-loader.md),
+[`bionic-runtime.md`](bionic-runtime.md),
+[`filesystem.md`](filesystem.md), [`binder.md`](binder.md),
+[`graphics-audio.md`](graphics-audio.md).
 
 ## 3. PS5 payload build (requires ps5-payload-sdk)
 
@@ -71,7 +93,7 @@ Without `PS5DROID_BUILD_PS5=ON` and the toolchain file the PS5 target is
 skipped with a CMake status message; with the flag but no toolchain the
 configure step fails loudly (no silent fake builds).
 
-**Building the payload with the Vulkan driver (optional, v1.0.7)**
+**Building the payload with the Vulkan driver (optional, unchanged in v1.0.8)**
 
 PS5Droid officially supports the homebrew Vulkan drivers of
 [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) (GPL-3.0-or-later;
@@ -125,7 +147,8 @@ console results as new evidence when you get them, and record them in
 * Every syscall added to `compat/linux_abi.h` must (a) carry a support
   class and honest note, (b) have a handler or return `-ENOSYS`, and
   (c) extend the tests (`test_compat_matrix.cpp` pins the matrix
-  counts; update the pinned numbers when you change the table).
+  counts; update the pinned numbers and `matrix_counts_match_v1_0_8_release`
+  when you change the table).
 * PS5 firmware API usage must cite provenance in `sce_decls.h`.
 * clang-format config at `.clang-format` (LLVM-based, 4-space indent).
 
@@ -157,6 +180,7 @@ console results as new evidence when you get them, and record them in
 ## 7. Test conventions
 
 * One behavior per test; deterministic (no sleeps where avoidable — the
-  single 1s futex wake test bounds a thread scheduling worst case).
+  bounded futex wake test and a 10 ms eventfd wake test bound thread
+  scheduling worst cases).
 * Tests must clean up files they create.
 * The suite must stay fast (< ~5 s) and green on both gcc and clang.

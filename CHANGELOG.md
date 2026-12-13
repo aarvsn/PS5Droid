@@ -4,6 +4,92 @@ All notable changes to PS5Droid are documented here. The project follows
 its honesty policy (docs/development.md, section 6): nothing in these
 notes claims console execution that has not happened.
 
+## [1.0.8] - 2026-12-13
+
+### Added (runtime infrastructure and compatibility expansion)
+
+* **Linux ABI expansion (Phase 1).** Host-backed socket emulation behind
+  guest descriptors: `socket`, `socketpair`, `bind`, `connect`, `listen`,
+  `accept`, `accept4`, `sendto`, `recvfrom`, `sendmsg`, `recvmsg`,
+  `shutdown`, `getsockname`, `getpeername`, `setsockopt`, `getsockopt`,
+  with Linux↔host sockaddr translation and Linux error codes. Added
+  signal-state foundations (`rt_sigaction`, `rt_sigprocmask`,
+  `rt_sigpending`, `kill`, `tgkill`, `sigaltstack`; recorded, not
+  delivered), rlimits (`getrlimit`/`setrlimit`/`prlimit64`), scheduler
+  state/priority bounds, `getcpu`, `close_range`, `poll`, and expanded
+  `ioctl` (`FIONREAD`/`FIONBIO`; `TIOCGWINSZ` remains ENOTTY). Matrix grew from 80 to 109
+  tracked syscalls: **87 emulated / 14 partial / 8 unsupported**.
+* **ELF dynamic linker foundation (Phase 2).** `compat/elf_dynamic`:
+  ELF64 validation, `DT_NEEDED` graph loading with deterministic search
+  order, circular/duplicate-soname detection, SysV/GNU hash symbol-count
+  derivation, dynamic symbol lookup, RELA/REL/RELR relocations, AArch64
+  and x86_64 relocation types, COPY/RELATIVE/GLOB_DAT/JUMP_SLOT/TLS
+  relocations, static TLS layout, refcounted load/unload and
+  `describe()` diagnostics.
+* **Bionic runtime foundation (Phase 3).** `android/bionic_runtime`:
+  validated guest environment, static TLS module layout synchronized with
+  the ELF loader, fixed-region allocator with alignment/zeroing/realloc,
+  runtime symbol hooks, emulated auxv and diagnostics. Kept separate from
+  the host libc.
+* **Android filesystem infrastructure (Phase 4).** `android/android_fs`
+  and `android/apk_archive`: safe guest-path normalization, longest-prefix
+  mount table, read-only ext4 reader (extents, indirect maps, 64-bit
+  groups, directories, symlinks), permission checks, symlink containment,
+  APK central-directory parsing, CRC-checked STORED/DEFLATE extraction,
+  native-library extraction, and an `AppPackage` metadata representation.
+* **Binder hardening (Phase 5).** `android/binder/parcel` plus engine
+  changes: bounded parcel serialization/deserialization, handle table,
+  refcounts, tombstones, death notifications, service-manager
+  ping/getService transactions, explicit `BinderStatus` errors and
+  transaction limits.
+* **Graphics/audio architecture (Phase 6).** `android/graphics_runtime`:
+  honest capability reporting, Android surface buffer queue, validation
+  Vulkan device state machine, Hardware Composer/composition model and
+  fences. `android/audio_runtime` plus `platform::AudioDevice`: format
+  negotiation, sample conversion, channel mapping, bounded staging,
+  lifecycle/statistics and an explicit null sink. No rendering or hardware
+  audio is claimed.
+* **Tests and docs.** Added focused suites for sockets/signals, ELF
+  dynamic loading, Bionic runtime, Android filesystem/APK, Binder and
+  graphics/audio. Added `docs/elf-loader.md`, `docs/bionic-runtime.md`,
+  `docs/filesystem.md`, `docs/binder.md`, `docs/graphics-audio.md`.
+
+### Validation status
+
+* Host builds and tests: **153/153 passed** with gcc, clang and the
+  release build (CTest/direct runner).
+* ASan+UBSan: **153/153 passed**, no leaks or UB reports.
+* Formatting: clang-format check applied to the tree.
+* ThreadSanitizer: found a pre-existing fd-table/epoll lock-order
+  inversion, which was fixed; the TSAN runner then hit a tool/runtime
+  SEGV in the pre-existing cross-thread ring test, so no TSAN-clean
+  claim is made.
+* PS5 cross-build/console: **not performed in this release**; no PS5
+  hardware was used. Graphics/audio remain host validation backends.
+
+### Changed
+
+* Version bumped to 1.0.8 (`src/version.h`, CMake), pinned by tests.
+* Compatibility-matrix docs and screen counts updated to 109/87/14/8.
+* `platform/audio` gained the stream-oriented `AudioDevice` interface
+  while retaining the legacy capability probe.
+* Guest descriptor table bounded at 65,536 entries (`EMFILE`/`EBADF`
+  instead of unbounded sparse allocation).
+* `close`/`dup2` now release the table lock before closing an entry and
+  close shared descriptions only when the last descriptor goes away;
+  this removes a lock-order inversion with epoll and fixes dup'ed
+  file/pipe/epoll lifetime semantics.
+* `eventfd` now honors `EFD_NONBLOCK`, blocks correctly on empty reads,
+  wakes blocked readers on write, rejects unknown flags, and propagates
+  descriptor-exhaustion errors instead of collapsing them to `ENOMEM`.
+
+### Known limitations
+
+See the new docs above. Highlights: no asynchronous signal delivery, no
+process creation, no symbol versioning/namespaces/ifunc execution, no
+writeable Android filesystem, no kernel Binder protocol, no Vulkan
+rendering/HWC/SurfaceFlinger, and no hardware audio output.
+
 ## [1.0.7] - 2026-11-29
 
 ### Added (official Vulkan driver support via PS5_Vulkan)

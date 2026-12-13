@@ -140,8 +140,9 @@ each with `BoardConfig.mk` + product makefiles, plus shared `configs/`
 * Input injection: Waydroid feeds synthetic evdev/wayland input into
   EventHub; PS5Droid would map `scePad` state into Android input events
   inside the emulated environment.
-* Image handling: our read-only ext4 superblock probe replaces Waydroid's
-  loop-mount step; a full read-only ext4 parser would be the next step.
+* Image handling: our read-only ext4 reader (v1.0.8: superblock, groups,
+  inodes, extents, directories, symlinks) replaces Waydroid's loop-mount
+  step for host-side inspection; kernel-level mounting is still absent.
 
 **Not reusable on Orbis (hard blockers):**
 

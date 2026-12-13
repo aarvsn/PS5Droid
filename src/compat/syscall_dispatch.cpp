@@ -9,6 +9,8 @@
 
 #include "platform/platform.h"
 
+#include "compat/net_compat.h"
+
 #if !defined(PS5DROID_PLATFORM_PS5)
 #include <sys/stat.h>
 #include <unistd.h>
@@ -100,6 +102,24 @@ SyscallDispatch::SyscallDispatch(CompatMemory* memory, CompatFdTable* fd_table)
         guest_cwd_ = normalize_path(cwd);
     else
         guest_cwd_ = "/";
+
+    // Linux-like default resource limits for the single-process context.
+    rlimits_[linux_abi::kRlimitCpu] = {linux_abi::kRlimitInfinity, linux_abi::kRlimitInfinity};
+    rlimits_[linux_abi::kRlimitFsize] = {linux_abi::kRlimitInfinity, linux_abi::kRlimitInfinity};
+    rlimits_[linux_abi::kRlimitData] = {linux_abi::kRlimitInfinity, linux_abi::kRlimitInfinity};
+    rlimits_[linux_abi::kRlimitStack] = {8ull * 1024 * 1024, linux_abi::kRlimitInfinity};
+    rlimits_[linux_abi::kRlimitCore] = {0, linux_abi::kRlimitInfinity};
+    rlimits_[linux_abi::kRlimitRss] = {linux_abi::kRlimitInfinity, linux_abi::kRlimitInfinity};
+    rlimits_[linux_abi::kRlimitNproc] = {1024, 4096};
+    rlimits_[linux_abi::kRlimitNofile] = {1024, 65536};
+    rlimits_[linux_abi::kRlimitMemlock] = {64 * 1024, 64 * 1024};
+    rlimits_[linux_abi::kRlimitAs] = {linux_abi::kRlimitInfinity, linux_abi::kRlimitInfinity};
+    rlimits_[linux_abi::kRlimitLocks] = {linux_abi::kRlimitInfinity, linux_abi::kRlimitInfinity};
+    rlimits_[linux_abi::kRlimitSigpending] = {1024, 1024};
+    rlimits_[linux_abi::kRlimitMsgqueue] = {819200, 819200};
+    rlimits_[linux_abi::kRlimitNice] = {0, 0};
+    rlimits_[linux_abi::kRlimitRtprio] = {0, 0};
+    rlimits_[linux_abi::kRlimitRttime] = {linux_abi::kRlimitInfinity, linux_abi::kRlimitInfinity};
 }
 
 std::string SyscallDispatch::resolve_path(const char* path) const {
@@ -580,8 +600,510 @@ DispatchResult SyscallDispatch::invoke(int linux_nr, const SyscallArgs& args) {
         int flags = static_cast<int>(args.a[1]);
         int fd = fd_table_->create_eventfd(initval, flags);
         if (fd < 0)
-            return fail(fd == -kEinval ? kEinval : kEnomem, "eventfd creation failed");
+            return fail(-fd, "eventfd creation failed");
         return ok(fd, "eventfd created");
+    }
+
+    // -----------------------------------------------------------------------
+    // Sockets (v1.0.8): real host sockets behind guest descriptors.
+    // -----------------------------------------------------------------------
+    case kSocket: {
+        int domain = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int type = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        int protocol = static_cast<int>(static_cast<int64_t>(args.a[2]));
+        int fd = net::create_guest_socket(fd_table_, domain, type, protocol);
+        if (fd < 0)
+            return fail(-fd, "socket creation failed");
+        return ok(fd, "guest socket fd allocated");
+    }
+
+    case kSocketpair: {
+        int domain = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int type = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        int protocol = static_cast<int>(static_cast<int64_t>(args.a[2]));
+        int* sv = reinterpret_cast<int*>(args.a[3]);
+        if (!sv)
+            return fail(kEfault, "socketpair vector is null");
+        int rc = net::create_guest_socketpair(fd_table_, domain, type, protocol, sv);
+        if (rc < 0)
+            return fail(-rc, "socketpair creation failed");
+        return ok(0, "guest socket pair allocated");
+    }
+
+    case kBind:
+    case kConnect: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        const void* addr = reinterpret_cast<const void*>(args.a[1]);
+        uint32_t len = static_cast<uint32_t>(args.a[2]);
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        if (!addr)
+            return fail(kEfault, "sockaddr is null");
+        int err = 0;
+        int rc =
+            (linux_nr == kBind) ? entry->bind(addr, len, &err) : entry->connect(addr, len, &err);
+        if (rc != 0)
+            return fail(err != 0 ? err : kEnotsock, "socket operation failed");
+        return ok(0, linux_nr == kBind ? "bind ok" : "connect ok");
+    }
+
+    case kListen: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int backlog = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        int err = 0;
+        if (entry->listen(backlog, &err) != 0)
+            return fail(err != 0 ? err : kEnotsock, "listen failed");
+        return ok(0, "listen ok");
+    }
+
+    case kAccept:
+    case kAccept4: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        void* addr = reinterpret_cast<void*>(args.a[1]);
+        uint32_t* addrlen = reinterpret_cast<uint32_t*>(args.a[2]);
+        int flags = (linux_nr == kAccept4) ? static_cast<int>(static_cast<int64_t>(args.a[3])) : 0;
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        if (addr != nullptr && addrlen == nullptr)
+            return fail(kEfault, "accept address length is null");
+        std::shared_ptr<FdEntry> accepted;
+        int err = 0;
+        int newfd = entry->accept(addr, addrlen, flags, &accepted, &err);
+        if (newfd < 0)
+            return fail(err != 0 ? err : kEnotsock, "accept failed");
+        return ok(newfd, "accepted connection installed as a guest fd");
+    }
+
+    case kSendto: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        const void* buf = reinterpret_cast<const void*>(args.a[1]);
+        size_t len = static_cast<size_t>(args.a[2]);
+        int flags = static_cast<int>(static_cast<int64_t>(args.a[3]));
+        const void* addr = reinterpret_cast<const void*>(args.a[4]);
+        uint32_t addr_len = static_cast<uint32_t>(args.a[5]);
+        if (buf == nullptr && len > 0)
+            return fail(kEfault, "send buffer is null");
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        int err = 0;
+        int64_t n = entry->sendto(buf, len, flags, addr, addr_len, &err);
+        if (n < 0)
+            return fail(err != 0 ? err : kEnotsock, "sendto failed");
+        return ok(n, "sendto ok");
+    }
+
+    case kRecvfrom: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        void* buf = reinterpret_cast<void*>(args.a[1]);
+        size_t len = static_cast<size_t>(args.a[2]);
+        int flags = static_cast<int>(static_cast<int64_t>(args.a[3]));
+        void* addr = reinterpret_cast<void*>(args.a[4]);
+        uint32_t* addr_len = reinterpret_cast<uint32_t*>(args.a[5]);
+        if (buf == nullptr && len > 0)
+            return fail(kEfault, "receive buffer is null");
+        if (addr != nullptr && addr_len == nullptr)
+            return fail(kEfault, "receive address length is null");
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        int err = 0;
+        int64_t n = entry->recvfrom(buf, len, flags, addr, addr_len, &err);
+        if (n < 0)
+            return fail(err != 0 ? err : kEnotsock, "recvfrom failed");
+        return ok(n, "recvfrom ok");
+    }
+
+    case kSendmsg: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        const void* msg = reinterpret_cast<const void*>(args.a[1]);
+        int flags = static_cast<int>(static_cast<int64_t>(args.a[2]));
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        int err = 0;
+        int64_t n = entry->sendmsg(msg, flags, &err);
+        if (n < 0)
+            return fail(err != 0 ? err : kEnotsock, "sendmsg failed");
+        return ok(n, "sendmsg ok");
+    }
+
+    case kRecvmsg: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        void* msg = reinterpret_cast<void*>(args.a[1]);
+        int flags = static_cast<int>(static_cast<int64_t>(args.a[2]));
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        int err = 0;
+        int64_t n = entry->recvmsg(msg, flags, &err);
+        if (n < 0)
+            return fail(err != 0 ? err : kEnotsock, "recvmsg failed");
+        return ok(n, "recvmsg ok");
+    }
+
+    case kShutdown: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int how = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        int err = 0;
+        if (entry->shutdown(how, &err) != 0)
+            return fail(err != 0 ? err : kEnotsock, "shutdown failed");
+        return ok(0, "shutdown ok");
+    }
+
+    case kGetsockopt: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int level = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        int optname = static_cast<int>(static_cast<int64_t>(args.a[2]));
+        void* val = reinterpret_cast<void*>(args.a[3]);
+        uint32_t* len = reinterpret_cast<uint32_t*>(args.a[4]);
+        if (!len)
+            return fail(kEfault, "option length is null");
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        int err = 0;
+        if (entry->getsockopt(level, optname, val, len, &err) != 0)
+            return fail(err != 0 ? err : kEnotsock, "getsockopt failed");
+        return ok(0, "getsockopt ok");
+    }
+
+    case kSetsockopt: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int level = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        int optname = static_cast<int>(static_cast<int64_t>(args.a[2]));
+        const void* val = reinterpret_cast<const void*>(args.a[3]);
+        uint32_t len = static_cast<uint32_t>(args.a[4]);
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        int err = 0;
+        if (entry->setsockopt(level, optname, val, len, &err) != 0)
+            return fail(err != 0 ? err : kEnotsock, "setsockopt failed");
+        return ok(0, "setsockopt ok");
+    }
+
+    case kGetsockname:
+    case kGetpeername: {
+        int fd = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        void* addr = reinterpret_cast<void*>(args.a[1]);
+        uint32_t* len = reinterpret_cast<uint32_t*>(args.a[2]);
+        if (!addr || !len)
+            return fail(kEfault, "address or length is null");
+        auto entry = fd_table_->get(fd);
+        if (!entry)
+            return fail(kEbadf, "invalid fd");
+        int err = 0;
+        int rc = (linux_nr == kGetsockname) ? entry->getsockname(addr, len, &err)
+                                            : entry->getpeername(addr, len, &err);
+        if (rc != 0)
+            return fail(err != 0 ? err : kEnotsock, "socket name query failed");
+        return ok(0, linux_nr == kGetsockname ? "getsockname ok" : "getpeername ok");
+    }
+
+    case kPoll: {
+        PollFd* fds = reinterpret_cast<PollFd*>(args.a[0]);
+        int nfds = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        int timeout_ms = static_cast<int>(static_cast<int64_t>(args.a[2]));
+        int err = 0;
+        int n = fd_table_->poll(fds, nfds, timeout_ms, &err);
+        if (n < 0)
+            return fail(err != 0 ? err : kEinval, "poll failed");
+        return ok(n, n > 0 ? "ready descriptors reported" : "poll timed out");
+    }
+
+    case kEventfd: {
+        // The legacy eventfd syscall has no flags argument.
+        uint64_t initval = args.a[0];
+        int fd = fd_table_->create_eventfd(initval, 0);
+        if (fd < 0)
+            return fail(-fd, "eventfd creation failed");
+        return ok(fd, "eventfd created");
+    }
+
+    case kEpollCreate: {
+        int size = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        if (size <= 0)
+            return fail(kEinval, "epoll_create size must be positive");
+        int fd = fd_table_->create_epoll();
+        if (fd < 0)
+            return fail(-fd, "epoll_create failed");
+        return ok(fd, "epoll instance created");
+    }
+
+    case kCloseRange: {
+        uint32_t first = static_cast<uint32_t>(args.a[0]);
+        uint32_t last = static_cast<uint32_t>(args.a[1]);
+        int flags = static_cast<int>(args.a[2]);
+        if (first > last)
+            return fail(kEinval, "close_range requires first <= last");
+        if ((flags & ~(2 /*UNSHARE*/ | 4 /*CLOEXEC*/)) != 0)
+            return fail(kEinval, "unsupported close_range flags");
+        if (last > 65535)
+            last = 65535;
+        if ((flags & 4) != 0) {
+            for (uint32_t fd = first; fd <= last; ++fd) {
+                auto entry = fd_table_->get(static_cast<int>(fd));
+                if (entry)
+                    fd_table_->fcntl(static_cast<int>(fd), kFSetfd, kFdCloexec);
+            }
+            return ok(0, "close_range set FD_CLOEXEC");
+        }
+        for (uint32_t fd = first; fd <= last; ++fd)
+            fd_table_->close(static_cast<int>(fd));
+        return ok(0, "close_range closed guest descriptors");
+    }
+
+    // -----------------------------------------------------------------------
+    // Resource limits and scheduler state.
+    // -----------------------------------------------------------------------
+    case kGetrlimit: {
+        int resource = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        KernelRlimit* out = reinterpret_cast<KernelRlimit*>(args.a[1]);
+        if (resource < 0 || resource >= 16)
+            return fail(kEinval, "invalid resource");
+        if (!out)
+            return fail(kEfault, "rlimit pointer is null");
+        *out = rlimits_[static_cast<size_t>(resource)];
+        return ok(0, "resource limit reported");
+    }
+
+    case kSetrlimit: {
+        int resource = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        const KernelRlimit* in = reinterpret_cast<const KernelRlimit*>(args.a[1]);
+        if (resource < 0 || resource >= 16)
+            return fail(kEinval, "invalid resource");
+        if (!in)
+            return fail(kEfault, "rlimit pointer is null");
+        if (in->cur > in->max)
+            return fail(kEinval, "rlimit cur exceeds max");
+        if (in->max > rlimits_[static_cast<size_t>(resource)].max)
+            return fail(kEperm, "raising a hard limit requires privilege");
+        if (resource == kRlimitNofile && (in->cur > 65536 || in->max > 65536))
+            return fail(kEperm, "RLIMIT_NOFILE exceeds the guest table ceiling");
+        rlimits_[static_cast<size_t>(resource)] = *in;
+        return ok(0, "resource limit stored");
+    }
+
+    case kPrlimit64: {
+        int pid = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int resource = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        const KernelRlimit* in = reinterpret_cast<const KernelRlimit*>(args.a[2]);
+        KernelRlimit* out = reinterpret_cast<KernelRlimit*>(args.a[3]);
+        if (pid != 0 && static_cast<uint64_t>(pid) != context_id_)
+            return fail(kEsrch, "no such process in the single-process model");
+        if (resource < 0 || resource >= 16)
+            return fail(kEinval, "invalid resource");
+        if (in) {
+            if (in->cur > in->max)
+                return fail(kEinval, "rlimit cur exceeds max");
+            if (in->max > rlimits_[static_cast<size_t>(resource)].max)
+                return fail(kEperm, "raising a hard limit requires privilege");
+            if (resource == kRlimitNofile && (in->cur > 65536 || in->max > 65536))
+                return fail(kEperm, "RLIMIT_NOFILE exceeds the guest table ceiling");
+            rlimits_[static_cast<size_t>(resource)] = *in;
+        }
+        if (out)
+            *out = rlimits_[static_cast<size_t>(resource)];
+        return ok(0, "prlimit64 ok");
+    }
+
+    case kGetcpu: {
+        unsigned* cpu = reinterpret_cast<unsigned*>(args.a[0]);
+        unsigned* node = reinterpret_cast<unsigned*>(args.a[1]);
+        if (cpu)
+            *cpu = 0;
+        if (node)
+            *node = 0;
+        return ok(0, "single-CPU model reports cpu 0 / node 0");
+    }
+
+    case kSchedGetscheduler: {
+        int pid = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        if (pid != 0 && static_cast<uint64_t>(pid) != context_id_)
+            return fail(kEsrch, "no such process in the single-process model");
+        return ok(sched_policy_, "scheduler policy reported");
+    }
+
+    case kSchedSetscheduler:
+    case kSchedSetparam: {
+        int pid = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        if (pid != 0 && static_cast<uint64_t>(pid) != context_id_)
+            return fail(kEsrch, "no such process in the single-process model");
+        int policy = sched_policy_;
+        const int* priority_ptr;
+        if (linux_nr == kSchedSetscheduler) {
+            policy = static_cast<int>(static_cast<int64_t>(args.a[1]));
+            priority_ptr = reinterpret_cast<const int*>(args.a[2]);
+        } else {
+            priority_ptr = reinterpret_cast<const int*>(args.a[1]);
+        }
+        if (policy != kSchedOther && policy != kSchedFifo && policy != kSchedRr &&
+            policy != kSchedBatch && policy != kSchedIdle)
+            return fail(kEinval, "unsupported scheduler policy");
+        if (!priority_ptr)
+            return fail(kEfault, "sched_param is null");
+        int priority = *priority_ptr;
+        if (policy == kSchedFifo || policy == kSchedRr) {
+            if (priority < 1 || priority > 99)
+                return fail(kEinval, "realtime priority must be 1..99");
+        } else if (priority != 0) {
+            return fail(kEinval, "priority must be 0 for this policy");
+        }
+        sched_policy_ = policy;
+        sched_priority_ = priority;
+        return ok(0, "scheduler state stored");
+    }
+
+    case kSchedGetparam: {
+        int pid = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int* priority = reinterpret_cast<int*>(args.a[1]);
+        if (pid != 0 && static_cast<uint64_t>(pid) != context_id_)
+            return fail(kEsrch, "no such process in the single-process model");
+        if (!priority)
+            return fail(kEfault, "sched_param is null");
+        *priority = sched_priority_;
+        return ok(0, "scheduler priority reported");
+    }
+
+    case kSchedGetPriorityMax:
+    case kSchedGetPriorityMin: {
+        int policy = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        if (policy != kSchedOther && policy != kSchedFifo && policy != kSchedRr &&
+            policy != kSchedBatch && policy != kSchedIdle)
+            return fail(kEinval, "unsupported scheduler policy");
+        bool realtime = (policy == kSchedFifo || policy == kSchedRr);
+        int value = 0;
+        if (realtime)
+            value = (linux_nr == kSchedGetPriorityMax) ? 99 : 1;
+        return ok(value, "scheduler priority bound reported");
+    }
+
+    // -----------------------------------------------------------------------
+    // Signal foundations: dispositions/masks/pending are recorded and
+    // validated; asynchronous delivery is explicitly not implemented.
+    // -----------------------------------------------------------------------
+    case kRtSigaction: {
+        int signum = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        const KernelSigaction* act = reinterpret_cast<const KernelSigaction*>(args.a[1]);
+        KernelSigaction* oldact = reinterpret_cast<KernelSigaction*>(args.a[2]);
+        size_t sigsetsize = static_cast<size_t>(args.a[3]);
+        if (sigsetsize != sizeof(uint64_t))
+            return fail(kEinval, "rt_sigaction requires an 8-byte sigset");
+        if (signum <= 0 || signum > kNsig)
+            return fail(kEinval, "invalid signal number");
+        if (act && (signum == kSigkill || signum == kSigstop))
+            return fail(kEinval, "SIGKILL/SIGSTOP cannot be caught");
+        if (!act && !oldact)
+            return fail(kEfault, "both sigaction pointers are null");
+        if (oldact)
+            *oldact = sig_actions_[static_cast<size_t>(signum)];
+        if (act)
+            sig_actions_[static_cast<size_t>(signum)] = *act;
+        return ok(0, "signal disposition recorded (delivery not implemented)");
+    }
+
+    case kRtSigprocmask: {
+        int how = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        const uint64_t* set = reinterpret_cast<const uint64_t*>(args.a[1]);
+        uint64_t* oldset = reinterpret_cast<uint64_t*>(args.a[2]);
+        size_t sigsetsize = static_cast<size_t>(args.a[3]);
+        if (sigsetsize != sizeof(uint64_t))
+            return fail(kEinval, "rt_sigprocmask requires an 8-byte sigset");
+        if (how != kSigblock && how != kSigunblock && how != kSigmaskSet)
+            return fail(kEinval, "invalid rt_sigprocmask how value");
+        if (oldset)
+            *oldset = sig_blocked_;
+        if (set) {
+            uint64_t mask = *set & ~((1ull << (kSigkill - 1)) | (1ull << (kSigstop - 1)));
+            if (how == kSigblock)
+                sig_blocked_ |= mask;
+            else if (how == kSigunblock)
+                sig_blocked_ &= ~mask;
+            else
+                sig_blocked_ = mask;
+        }
+        return ok(0, "blocked signal mask updated (delivery not implemented)");
+    }
+
+    case kRtSigpending: {
+        uint64_t* set = reinterpret_cast<uint64_t*>(args.a[0]);
+        size_t sigsetsize = static_cast<size_t>(args.a[1]);
+        if (sigsetsize != sizeof(uint64_t))
+            return fail(kEinval, "rt_sigpending requires an 8-byte sigset");
+        if (!set)
+            return fail(kEfault, "sigset pointer is null");
+        *set = sig_pending_;
+        return ok(0, "pending signal set reported");
+    }
+
+    case kKill: {
+        int pid = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int sig = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        if (sig < 0 || sig > kNsig)
+            return fail(kEinval, "invalid signal number");
+        bool self = (pid == 0 || pid == -1 || static_cast<uint64_t>(pid) == context_id_);
+        if (!self)
+            return fail(kEsrch, "no such process in the single-process model");
+        if (sig == 0)
+            return ok(0, "signal 0 existence check ok");
+        sig_pending_ |= (1ull << (sig - 1));
+        return ok(0, "signal recorded pending (asynchronous delivery not implemented)");
+    }
+
+    case kTgkill: {
+        int tgid = static_cast<int>(static_cast<int64_t>(args.a[0]));
+        int tid = static_cast<int>(static_cast<int64_t>(args.a[1]));
+        int sig = static_cast<int>(static_cast<int64_t>(args.a[2]));
+        if (sig < 0 || sig > kNsig)
+            return fail(kEinval, "invalid signal number");
+        if (tgid != 0 && static_cast<uint64_t>(tgid) != context_id_)
+            return fail(kEsrch, "no such thread group");
+        if (tid != 0 && static_cast<uint32_t>(tid) != platform::current_thread_id())
+            return fail(kEsrch, "no such thread in the emulation context");
+        if (sig == 0)
+            return ok(0, "signal 0 existence check ok");
+        sig_pending_ |= (1ull << (sig - 1));
+        return ok(0, "thread signal recorded pending (delivery not implemented)");
+    }
+
+    case kSigaltstack: {
+        const KernelSigaltstack* ss = reinterpret_cast<const KernelSigaltstack*>(args.a[0]);
+        KernelSigaltstack* old_ss = reinterpret_cast<KernelSigaltstack*>(args.a[1]);
+        if (!ss && !old_ss)
+            return fail(kEfault, "both stack_t pointers are null");
+        if (old_ss) {
+            if (altstack_valid_)
+                *old_ss = altstack_;
+            else
+                *old_ss = KernelSigaltstack{0, 0, kSsDisable, 0};
+        }
+        if (ss) {
+            uint32_t flags = static_cast<uint32_t>(ss->flags);
+            if ((flags & ~(kSsOnstack | kSsDisable | kSsAutodisarm)) != 0)
+                return fail(kEinval, "invalid sigaltstack flags");
+            if ((flags & kSsDisable) != 0) {
+                altstack_valid_ = false;
+                altstack_ = KernelSigaltstack{};
+            } else {
+                if (ss->size < kMinSigStkSz)
+                    return fail(kEnomem, "alternate stack is smaller than MINSIGSTKSZ");
+                if (ss->sp == 0)
+                    return fail(kEfault, "alternate stack pointer is null");
+                altstack_ = *ss;
+                altstack_.flags = static_cast<int32_t>(flags & ~kSsOnstack);
+                altstack_valid_ = true;
+            }
+        }
+        return ok(0, "alternate signal stack recorded (never entered)");
     }
 
     case kGetpid:

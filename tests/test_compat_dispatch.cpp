@@ -1,6 +1,7 @@
 // PS5Droid - Linux ABI dispatch tests.
 #include "test_framework.h"
 
+#include <cstdint>
 #include <cstring>
 
 #include "compat/memory_compat.h"
@@ -171,7 +172,7 @@ PS5DROID_TEST(write_passthrough) {
 PS5DROID_TEST(honest_enosys_for_blockers) {
     CompatMemory mem;
     SyscallDispatch d(&mem);
-    const int blocked[] = {kClone, kFork, kExecve, kSocket, kRtSigaction};
+    const int blocked[] = {kClone, kFork, kExecve, kInotifyInit1, kRtSigreturn};
     for (int nr : blocked) {
         SyscallArgs a{};
         DispatchResult r = d.invoke(nr, a);
@@ -638,8 +639,8 @@ PS5DROID_TEST(eventfd_semaphore_and_overflow) {
     SyscallDispatch d(&mem, &fdt);
 
     SyscallArgs ev{};
-    ev.a[0] = 5;
-    ev.a[1] = kEfdSemaphore;
+    ev.a[0] = 1;
+    ev.a[1] = kEfdSemaphore | kEfdNonblock;
     int fd = static_cast<int>(d.invoke(kEventfd2, ev).ret);
     CHECK_MSG(fd >= 3, "semaphore eventfd creation failed");
 
@@ -649,8 +650,22 @@ PS5DROID_TEST(eventfd_semaphore_and_overflow) {
     rd.a[1] = reinterpret_cast<uint64_t>(&val);
     rd.a[2] = sizeof(val);
     CHECK_MSG(d.invoke(kRead, rd).ret == 8 && val == 1, "semaphore read must return 1");
-    d.invoke(kRead, rd);
-    CHECK_MSG(val == 1, "second semaphore read must also return 1");
+    DispatchResult empty = d.invoke(kRead, rd);
+    CHECK_MSG(empty.ret == -1 && empty.err == kEagain,
+              "nonblocking read of an empty eventfd must EAGAIN");
+
+    SyscallArgs bad_flags{};
+    bad_flags.a[0] = 1;
+    bad_flags.a[1] = 0x400;
+    DispatchResult bad = d.invoke(kEventfd2, bad_flags);
+    CHECK_MSG(bad.ret == -1 && bad.err == kEinval, "unknown eventfd flags must EINVAL");
+
+    uint64_t one = 1;
+    SyscallArgs seed{};
+    seed.a[0] = static_cast<uint64_t>(fd);
+    seed.a[1] = reinterpret_cast<uint64_t>(&one);
+    seed.a[2] = sizeof(uint64_t);
+    CHECK_MSG(d.invoke(kWrite, seed).ret == 8, "eventfd seed write failed");
 
     SyscallArgs big{};
     big.a[0] = static_cast<uint64_t>(fd);
@@ -658,6 +673,51 @@ PS5DROID_TEST(eventfd_semaphore_and_overflow) {
     big.a[2] = sizeof(uint64_t);
     DispatchResult of = d.invoke(kWrite, big);
     CHECK_MSG(of.ret == -1 && of.err == kEinval, "overflow write must EINVAL");
+
+    SyscallArgs cl{};
+    cl.a[0] = static_cast<uint64_t>(fd);
+    d.invoke(kClose, cl);
+}
+
+PS5DROID_TEST(eventfd_blocking_read_wakes_on_write) {
+    CompatMemory mem;
+    CompatFdTable fdt;
+    SyscallDispatch d(&mem, &fdt);
+
+    SyscallArgs ev{};
+    ev.a[0] = 0;
+    int fd = static_cast<int>(d.invoke(kEventfd2, ev).ret);
+    CHECK_MSG(fd >= 3, "eventfd creation failed");
+
+    struct Ctx {
+        SyscallDispatch* dispatch;
+        int fd;
+        uint64_t value = 0;
+        int64_t ret = -999;
+    } ctx{&d, fd};
+
+    ps5droid::platform::Thread reader;
+    CHECK_MSG(reader.start(
+                  [](void* raw) {
+                      Ctx* c = static_cast<Ctx*>(raw);
+                      SyscallArgs rd{};
+                      rd.a[0] = static_cast<uint64_t>(c->fd);
+                      rd.a[1] = reinterpret_cast<uint64_t>(&c->value);
+                      rd.a[2] = sizeof(c->value);
+                      c->ret = c->dispatch->invoke(kRead, rd).ret;
+                  },
+                  &ctx),
+              "reader thread start failed");
+    ps5droid::platform::sleep_ns(10 * 1000 * 1000);
+
+    uint64_t one = 1;
+    SyscallArgs wr{};
+    wr.a[0] = static_cast<uint64_t>(fd);
+    wr.a[1] = reinterpret_cast<uint64_t>(&one);
+    wr.a[2] = sizeof(one);
+    CHECK_MSG(d.invoke(kWrite, wr).ret == 8, "eventfd write failed");
+    CHECK_MSG(reader.join(), "reader thread join failed");
+    CHECK_MSG(ctx.ret == 8 && ctx.value == 1, "blocked read did not observe the write");
 
     SyscallArgs cl{};
     cl.a[0] = static_cast<uint64_t>(fd);

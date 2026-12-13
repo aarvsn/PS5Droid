@@ -26,7 +26,7 @@ src/
 │   ├── threads.cpp           C11-threads core + futex-like registry
 │   ├── filesystem.cpp        stdio/dirent file access
 │   ├── display.h/.cpp        Framebuffer + DisplayBackend + host impl
-│   ├── audio.h/.cpp          AudioBackend (explicitly unsupported today)
+│   ├── audio.h/.cpp          AudioDevice stream interface + legacy capability probe
 │   └── ps5/                  PS5-only code (compiled solely in SDK builds)
 │       ├── sce_decls.h       hand-maintained firmware declarations (provenance documented)
 │       ├── display_ps5.cpp   video-out + direct-memory + flip queue
@@ -36,18 +36,32 @@ src/
 │   ├── memory_compat.cpp     Linux brk + anonymous MAP_PRIVATE mmap/mremap/madvise semantics
 │   ├── fd_table.h/.cpp       guest fd table: Linux O_* flags, lowest-free fds, guest pipes,
 │   │                         directory streams, memfd, flock, poll, readiness-based
-│   │                         epoll, eventfd (EFD_SEMAPHORE/overflow)
+│   │                         epoll, eventfd (EFD_SEMAPHORE, EFD_NONBLOCK, blocking read/write wakeup, overflow)
 │   ├── syscall_dispatch.cpp  Linux syscall number -> emulated op dispatch
 │   ├── bionic_loader.cpp     x86_64 ELF inspection + real argv/envp/auxv stack builder
+│   ├── elf_dynamic.h/.cpp    ELF64 dynamic linker foundation (DT_NEEDED, dynsym,
+│   │                         RELA/REL/RELR, AArch64/x86_64 relocations, TLS)
+│   ├── net_compat.h/.cpp     host-backed guest sockets + Linux sockaddr translation
 │   └── ipc_compat.cpp        SPSC ring + Binder-style block allocator
 ├── android/
 │   ├── sha256.cpp            FIPS 180-4 (clean-room)
 │   ├── image_manager.cpp     manifest + ext4 probe + AXML + ZIP/DEFLATE (dynamic Huffman) + build.prop
+│   ├── android_fs.h/.cpp     path normalization, mount table, read-only ext4 reader,
+│   │                         permissions and symlink-safe resolution
+│   ├── apk_archive.h/.cpp    ZIP central directory, CRC-checked extraction, native libs,
+│   │                         AppPackage metadata representation
+│   ├── bionic_runtime.h/.cpp environment, static TLS modules, fixed-region allocator,
+│   │                         runtime symbol hooks, auxv
+│   ├── audio_runtime.h/.cpp  format negotiation, sample conversion, channel mapping,
+│   │                         bounded staging, stream lifecycle above platform::AudioDevice
+│   ├── graphics_runtime.h/.cpp Android surface buffers, Vulkan validation device,
+│   │                         HWC/composition model, fences, capability reporting
 │   ├── runtime_manager.cpp   capability probes + honest start attempts
 │   ├── vulkan_driver.h/.cpp   official Vulkan driver support (PS5_Vulkan: metadata,
 │   │                         per-build classification, link-recipe facts, self-check)
 │   └── binder/
 │       ├── binder_engine.h/.cpp  in-process Binder RPC engine (Milestone 5)
+│       ├── parcel.h/.cpp         bounded parcel serialization/deserialization
 │       └── binder_protocol.h     research notes on the real kernel protocol
 ├── ui/
 │   ├── launcher.cpp          menu state machine (portable)
@@ -110,10 +124,13 @@ numbers and executes a curated subset:
   in-process guest pipes (`pipe2`), directory streams (`getdents64`),
   `memfd_create`, advisory `flock`, `poll`/`ppoll`, `FIONREAD` ioctl,
   positioned `pread64` that never moves the shared offset, eventfd counters
-  honoring `EFD_SEMAPHORE` and the overflow ceiling, and `writev` gather output;
-* **readiness-based epoll**: `epoll_ctl` enforces Linux `EEXIST`/
-  `ENOENT` semantics and `epoll_wait` reports only entries whose target
-  fd is currently ready (eventfd counters and pipes drive readiness);
+  honoring `EFD_SEMAPHORE`/`EFD_NONBLOCK`/blocking reads and the overflow
+  ceiling, and `writev` gather output;
+* **readiness-based epoll/poll**: `epoll_ctl` enforces Linux `EEXIST`/
+  `ENOENT` semantics and `epoll_wait`/`poll`/`ppoll` report only entries
+  whose target fd is currently ready (eventfd counters and pipes drive
+  readiness); `EPOLLERR`/`EPOLLHUP` (and `POLLERR`/`POLLHUP`) are reported
+  even when the caller did not request them;
 * the path family `stat`/`newfstatat`/`unlinkat` (AT_FDCWD only), `access`,
   `mkdir`, `unlink`, `readlink`, `getcwd`, and `chdir` over host
   stat/stdio/symlink calls, with a tracked guest cwd for relative paths;
@@ -126,12 +143,21 @@ numbers and executes a curated subset:
 * `exit`/`wait4` under the no-child model (`wait4` returns `ECHILD`);
 * high-resolution sleep (`nanosleep`, `clock_nanosleep`);
 * `getrandom` (PARTIAL) from the host `/dev/urandom`;
+* host-backed sockets (`socket`, `socketpair`, `bind`, `connect`, `listen`,
+  `accept`/`accept4`, `sendto`, `recvfrom`, `sendmsg`, `recvmsg`,
+  `shutdown`, `getsockname`, `getpeername`, `getsockopt`, `setsockopt`)
+  with Linux sockaddr/error translation;
+* signal-state foundations (`rt_sigaction`, `rt_sigprocmask`,
+  `rt_sigpending`, `kill`, `tgkill`, `sigaltstack`) recorded per context
+  but never delivered;
+* rlimits (`getrlimit`, `setrlimit`, `prlimit64`), scheduler
+  state/priority bounds, `getcpu`, and `close_range`;
 * `write` to the process streams (fd 1/2);
 * `exit_group` flags the context.
 
 Everything else returns `-ENOSYS` with a *stable, explanatory note*
-sourced from the syscall table. The matrix (57 emulated / 8 partial /
-15 unsupported = 80 tracked at the v1.0.7 release) is data, not prose:
+sourced from the syscall table. The matrix (87 emulated / 14 partial /
+8 unsupported = 109 tracked at the v1.0.8 release) is data, not prose:
 `ps5droid-host --matrix` prints it, tests pin the counts, and the
 release documents repeat them.
 
@@ -208,28 +234,42 @@ documented in `development.md`; CI cross-builds the ELF on every push.
 1. **M1 done** — host foundation, tests, CI, PS5 build path (ELF-only).
 2. **M2 next** — run the same probes on a real console via elfldr and
    fill the [ASSUMPTION] items in `platform-constraints.md`.
-3. **M3 mostly done (v1.0.6)** — anonymous-memory subset with
+3. **M3 done at host level (v1.0.8)** — anonymous-memory subset with
    `mremap`/`madvise`, guest fd table with Linux flag semantics, `fcntl`,
    `fsync`, `flock`, guest pipes (`pipe2`), directory streams
    (`getdents64`), `memfd_create`, `poll`/`ppoll`, readiness-based
    epoll/eventfd, `uname`, `prctl`, identity and affinity calls, thread
-   tracking (`set_tid_address`/`set_robust_list`), `clock_nanosleep`, and
-   the path-stat family plus `chdir` demonstrated end-to-end; remaining:
-   sockets, signals, and a kqueue-backed poll implementation on Orbis.
-4. **M4 done at feasibility level** — bionic ELF inspection + real
+   tracking (`set_tid_address`/`set_robust_list`), `clock_nanosleep`, the
+   path-stat family plus `chdir`, host-backed sockets, signal-state
+   foundations, rlimits, scheduler state, `close_range` and `getcpu`
+   demonstrated end-to-end on host; remaining: asynchronous signal
+   delivery, process creation and a kqueue-backed poll implementation on
+   Orbis.
+4. **M4 foundation (v1.0.8)** — bionic ELF inspection + real
    argv/envp/auxv initial-stack construction (AT_PHDR derived from
-   PT_LOAD) tested on host; full dynamic linker namespaces remain
-   un-hosted.
-5. **M5 done at engine level** — in-process Binder RPC engine
-   (handles, transactions, block-allocated buffers) tested on host; not
-   wire-compatible with the kernel protocol and never claiming to be.
-6. **M6 done at inspection level (v1.0.6)** — APK structure probing (ZIP
-   extraction, STORED/fixed/dynamic-Huffman DEFLATE, binary AXML
-   AndroidManifest parsing for package name, app label, permissions, SDK
-   levels, native library ABI extraction, DEX/native-lib presence); launch
-   research waits on M4/M5 runtime evidence.
+   PT_LOAD) plus a tested ELF64 dynamic linker foundation (dependency
+   graph, dynsym lookup, RELA/REL/RELR relocations, TLS layout,
+   dlopen/dlsym/dlclose model); symbol versioning, namespaces and ifunc
+   execution remain open.
+5. **M5 hardened (v1.0.8)** — in-process Binder RPC engine with bounded
+   parcels, handle/refcount lifecycle, death notifications and
+   servicemanager transactions, tested on host; still not wire-compatible
+   with the kernel protocol and never claiming to be.
+6. **M6 filesystem foundation (v1.0.8)** — APK structure probing plus a
+   read-only ext4 reader, Android mount/path abstraction, CRC-checked APK
+   and native-library extraction, and an `AppPackage` metadata
+   representation; launch research still waits on M4/M5 runtime evidence.
 7. **M7 done at support level (v1.0.7)** — official Vulkan driver support
    via PS5_Vulkan: support layer with driver metadata and per-build
    classification (host-tested), runtime-manager probe integration, and
    a payload link path through the official `tools/radv-link.sh` recipe
    (implemented, not exercised end-to-end; console run pending).
+8. **M8 runtime infrastructure (v1.0.8)** — Linux ABI expansion (sockets,
+   signal-state foundations, rlimits/scheduler, `close_range`), ELF
+   dynamic linker foundation, Bionic runtime foundation, Android
+   filesystem/ext4/APK layer, hardened Binder, and graphics/audio
+   validation architecture. All host-tested; no console execution and no
+   hardware rendering/audio claims. Details:
+   [`elf-loader.md`](elf-loader.md), [`bionic-runtime.md`](bionic-runtime.md),
+   [`filesystem.md`](filesystem.md), [`binder.md`](binder.md),
+   [`graphics-audio.md`](graphics-audio.md).

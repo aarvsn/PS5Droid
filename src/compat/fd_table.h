@@ -6,7 +6,8 @@
 //   * lowest-free fd allocation (like Linux alloc_fd),
 //   * Linux x86_64 O_* flag values on open/openat (kOCreat = 0x40, ...),
 //   * epoll_ctl EEXIST/ENOENT semantics and readiness-based epoll_wait,
-//   * eventfd counters with EFD_SEMAPHORE and overflow (EINVAL) semantics,
+//   * eventfd counters with EFD_SEMAPHORE, EFD_NONBLOCK, blocking reads and
+//     overflow (EINVAL) semantics,
 //   * pread64 that does not move the shared file offset,
 //   * in-process unidirectional pipes.
 //
@@ -35,6 +36,7 @@ enum class FdType {
     kPipe,
     kDirectory,
     kMemFd,
+    kSocket,
 };
 
 struct StatBuf {
@@ -108,6 +110,64 @@ class FdEntry {
     // Default: always ready for read and write (regular files/streams).
     virtual uint32_t readiness() const { return linux_abi::kEpollIn | linux_abi::kEpollOut; }
 
+    // Socket operations. Non-socket descriptors report ENOTSOCK, matching
+    // Linux. The default implementations are deliberately not no-ops.
+    virtual int bind(const void*, uint32_t, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int connect(const void*, uint32_t, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int listen(int, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    // Returns the new guest fd, or -1 with *err set. `out` receives the
+    // installed entry on success.
+    virtual int accept(void*, uint32_t*, int, std::shared_ptr<FdEntry>* out, int* err) {
+        (void)out;
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int64_t sendto(const void*, size_t, int, const void*, uint32_t, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int64_t recvfrom(void*, size_t, int, void*, uint32_t*, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int64_t sendmsg(const void*, int, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int64_t recvmsg(void*, int, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int shutdown(int, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int getsockopt(int, int, void*, uint32_t*, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int setsockopt(int, int, const void*, uint32_t, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int getsockname(void*, uint32_t*, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+    virtual int getpeername(void*, uint32_t*, int* err) {
+        set_err(err, linux_abi::kEnotsock);
+        return -1;
+    }
+
     int status_flags() const { return status_flags_; }
     void set_status_flags(int flags) { status_flags_ = flags; }
 
@@ -122,6 +182,10 @@ class FdEntry {
 
 class CompatFdTable {
   public:
+    // Descriptor ceiling. Linux reports EMFILE/EBADF instead of allowing
+    // an unbounded sparse table.
+    static constexpr int kMaxGuestFds = 65536;
+
     struct TableSlot {
         std::shared_ptr<FdEntry> entry;
         int fd_flags = 0; // e.g. Linux kFdCloexec
@@ -171,6 +235,10 @@ class CompatFdTable {
     int fcntl(int fd, int cmd, uint64_t arg);
     int fsync(int fd, int* err = nullptr);
     int close(int fd);
+
+    // Installs an externally created entry (sockets, etc.) at the lowest
+    // free descriptor. Returns the fd or a negative Linux errno.
+    int install_entry(std::shared_ptr<FdEntry> entry, int fd_flags = 0);
 
     std::shared_ptr<FdEntry> get(int fd);
 

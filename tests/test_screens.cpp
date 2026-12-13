@@ -46,7 +46,7 @@ PS5DROID_TEST(status_screen_shows_phase_and_blockers) {
     CHECK_MSG(lines[2].text == std::string("VERSION: ") + ps5droid::kVersion,
               "version line must carry the release version");
     CHECK_MSG(lines[3].text.find("VULKAN: RADV") != std::string::npos,
-              "v1.0.7 adds the official Vulkan driver line");
+              "v1.0.8 keeps the official Vulkan driver line");
 
     bool has_process_blocker = false;
     for (const auto& l : lines) {
@@ -66,7 +66,7 @@ PS5DROID_TEST(matrix_screen_pages_and_counts) {
     CHECK_MSG(p0.page_count > 1, "matrix must be paged for a small budget");
     CHECK_MSG(p0.page == 0, "requested page echoed");
     CHECK_MSG(p0.lines.size() <= 6, "page respects the line budget");
-    CHECK_MSG(p0.lines[1].text.find("EMU 57") != std::string::npos,
+    CHECK_MSG(p0.lines[1].text.find("EMU 87") != std::string::npos,
               "summary must cite the release counts");
 
     ui::MatrixPage last = ui::matrix_screen_lines(matrix, 9999, 6);
