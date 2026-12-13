@@ -115,49 +115,116 @@ int to_host_shutdown(int how) {
     }
 }
 
-int to_host_msg_flags(int guest_flags) {
+bool map_host_msg_flag(int guest_flags, int guest_flag, int host_flag, int* out) {
+    if ((guest_flags & guest_flag) == 0)
+        return true;
+    *out |= host_flag;
+    return true;
+}
+
+int to_host_msg_flags(int guest_flags, int* err) {
     int out = 0;
+    bool unsupported_flag = false;
+#ifdef MSG_OOB
+    map_host_msg_flag(guest_flags, kMsgOob, MSG_OOB, &out);
+#else
     if (guest_flags & kMsgOob)
-        out |= MSG_OOB;
+        unsupported_flag = true;
+#endif
+#ifdef MSG_PEEK
+    map_host_msg_flag(guest_flags, kMsgPeek, MSG_PEEK, &out);
+#else
     if (guest_flags & kMsgPeek)
-        out |= MSG_PEEK;
+        unsupported_flag = true;
+#endif
+#ifdef MSG_DONTROUTE
+    map_host_msg_flag(guest_flags, kMsgDontroute, MSG_DONTROUTE, &out);
+#else
     if (guest_flags & kMsgDontroute)
-        out |= MSG_DONTROUTE;
+        unsupported_flag = true;
+#endif
+#ifdef MSG_TRUNC
+    map_host_msg_flag(guest_flags, kMsgTrunc, MSG_TRUNC, &out);
+#else
     if (guest_flags & kMsgTrunc)
-        out |= MSG_TRUNC;
+        unsupported_flag = true;
+#endif
+#ifdef MSG_DONTWAIT
+    map_host_msg_flag(guest_flags, kMsgDontwait, MSG_DONTWAIT, &out);
+#else
     if (guest_flags & kMsgDontwait)
-        out |= MSG_DONTWAIT;
+        unsupported_flag = true;
+#endif
+#ifdef MSG_EOR
+    map_host_msg_flag(guest_flags, kMsgEor, MSG_EOR, &out);
+#else
     if (guest_flags & kMsgEor)
-        out |= MSG_EOR;
+        unsupported_flag = true;
+#endif
+#ifdef MSG_WAITALL
+    map_host_msg_flag(guest_flags, kMsgWaitall, MSG_WAITALL, &out);
+#else
     if (guest_flags & kMsgWaitall)
-        out |= MSG_WAITALL;
+        unsupported_flag = true;
+#endif
+#ifdef MSG_NOSIGNAL
+    map_host_msg_flag(guest_flags, kMsgNosignal, MSG_NOSIGNAL, &out);
+#else
     if (guest_flags & kMsgNosignal)
-        out |= MSG_NOSIGNAL;
+        unsupported_flag = true;
+#endif
+#ifdef MSG_MORE
+    map_host_msg_flag(guest_flags, kMsgMore, MSG_MORE, &out);
+#else
     if (guest_flags & kMsgMore)
-        out |= MSG_MORE;
+        unsupported_flag = true;
+#endif
+    if (unsupported_flag) {
+        if (err)
+            *err = linux_abi::kEopnotsupp;
+        return -1;
+    }
     return out;
 }
 
 int to_guest_msg_flags(int host_flags) {
     int out = 0;
+#ifdef MSG_OOB
     if (host_flags & MSG_OOB)
         out |= kMsgOob;
+#endif
+#ifdef MSG_PEEK
     if (host_flags & MSG_PEEK)
         out |= kMsgPeek;
+#endif
+#ifdef MSG_DONTROUTE
     if (host_flags & MSG_DONTROUTE)
         out |= kMsgDontroute;
+#endif
+#ifdef MSG_TRUNC
     if (host_flags & MSG_TRUNC)
         out |= kMsgTrunc;
+#endif
+#ifdef MSG_DONTWAIT
     if (host_flags & MSG_DONTWAIT)
         out |= kMsgDontwait;
+#endif
+#ifdef MSG_EOR
     if (host_flags & MSG_EOR)
         out |= kMsgEor;
+#endif
+#ifdef MSG_WAITALL
     if (host_flags & MSG_WAITALL)
         out |= kMsgWaitall;
+#endif
+#ifdef MSG_NOSIGNAL
     if (host_flags & MSG_NOSIGNAL)
         out |= kMsgNosignal;
+#endif
+#ifdef MSG_MORE
     if (host_flags & MSG_MORE)
         out |= kMsgMore;
+#endif
     return out;
 }
 
@@ -654,7 +721,10 @@ std::unique_ptr<HostSocket> HostSocket::accept(void* addr, uint32_t* len, int fl
 }
 
 int64_t HostSocket::send(const void* buf, size_t len, int flags, int* err) {
-    ssize_t n = ::send(fd_, buf, len, to_host_msg_flags(flags));
+    int host_flags = to_host_msg_flags(flags, err);
+    if (host_flags < 0)
+        return -1;
+    ssize_t n = ::send(fd_, buf, len, host_flags);
     if (n < 0) {
         if (err)
             *err = host_errno_to_linux(errno);
@@ -664,7 +734,10 @@ int64_t HostSocket::send(const void* buf, size_t len, int flags, int* err) {
 }
 
 int64_t HostSocket::recv(void* buf, size_t len, int flags, int* err) {
-    ssize_t n = ::recv(fd_, buf, len, to_host_msg_flags(flags));
+    int host_flags = to_host_msg_flags(flags, err);
+    if (host_flags < 0)
+        return -1;
+    ssize_t n = ::recv(fd_, buf, len, host_flags);
     if (n < 0) {
         if (err)
             *err = host_errno_to_linux(errno);
@@ -683,8 +756,10 @@ int64_t HostSocket::sendto(const void* buf, size_t len, int flags, const void* a
             return -1;
         sa = reinterpret_cast<const sockaddr*>(storage);
     }
-    ssize_t n =
-        ::sendto(fd_, buf, len, to_host_msg_flags(flags), sa, static_cast<socklen_t>(host_len));
+    int host_flags = to_host_msg_flags(flags, err);
+    if (host_flags < 0)
+        return -1;
+    ssize_t n = ::sendto(fd_, buf, len, host_flags, sa, static_cast<socklen_t>(host_len));
     if (n < 0) {
         if (err)
             *err = host_errno_to_linux(errno);
@@ -697,7 +772,10 @@ int64_t HostSocket::recvfrom(void* buf, size_t len, int flags, void* addr, uint3
                              int* err) {
     sockaddr_storage ss{};
     socklen_t sl = sizeof(ss);
-    ssize_t n = ::recvfrom(fd_, buf, len, to_host_msg_flags(flags),
+    int host_flags = to_host_msg_flags(flags, err);
+    if (host_flags < 0)
+        return -1;
+    ssize_t n = ::recvfrom(fd_, buf, len, host_flags,
                            addr ? reinterpret_cast<sockaddr*>(&ss) : nullptr, addr ? &sl : nullptr);
     if (n < 0) {
         if (err)
@@ -758,7 +836,10 @@ int64_t HostSocket::sendmsg(const LinuxMsghdr* msg, int flags, int* err) {
     host.msg_namelen = static_cast<socklen_t>(host_len);
     host.msg_iov = iov.empty() ? nullptr : iov.data();
     host.msg_iovlen = static_cast<decltype(host.msg_iovlen)>(iov.size());
-    ssize_t n = ::sendmsg(fd_, &host, to_host_msg_flags(flags));
+    int host_flags = to_host_msg_flags(flags, err);
+    if (host_flags < 0)
+        return -1;
+    ssize_t n = ::sendmsg(fd_, &host, host_flags);
     if (n < 0) {
         if (err)
             *err = host_errno_to_linux(errno);
@@ -801,7 +882,10 @@ int64_t HostSocket::recvmsg(LinuxMsghdr* msg, int flags, int* err) {
     host.msg_namelen = msg->name ? sizeof(ss) : 0;
     host.msg_iov = iov.empty() ? nullptr : iov.data();
     host.msg_iovlen = static_cast<decltype(host.msg_iovlen)>(iov.size());
-    ssize_t n = ::recvmsg(fd_, &host, to_host_msg_flags(flags));
+    int host_flags = to_host_msg_flags(flags, err);
+    if (host_flags < 0)
+        return -1;
+    ssize_t n = ::recvmsg(fd_, &host, host_flags);
     if (n < 0) {
         if (err)
             *err = host_errno_to_linux(errno);
