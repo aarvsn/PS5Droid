@@ -141,29 +141,45 @@ cmake --build build-release --target ps5droid-host
 ./build-release/ps5droid-host --run-apk path/to/app.apk
 ```
 
-The CLI resolves the sole Activity declared in the binary manifest and
-interprets its constructor and `onCreate` from `classes.dex`. It prints the
-Activity name, title and final text content to the terminal. Vertical layouts
-separate labels with line breaks and horizontal layouts use spaces.
-Unsupported calls or malformed input detected during execution discard
-the partial output and return exit code 1. Incorrect usage returns 2.
+The host resolves one Activity in the binary manifest and runs its constructor
+and `onCreate` from `classes.dex`. The CLI prints the title, content and
+numbered actions. To select visible buttons in order, append one `--click`
+per action. The host runs the APK's `onClick(View)` for each selection and
+prints the resulting screen. Numbering starts at 1 and follows visible
+buttons with listeners in layout order.
 
-The supported subset is narrow.
+```sh
+./build-release/ps5droid-host --run-apk path/to/app.apk --click 1 --click 2
+```
 
-- One DEX 035 class extending `android.app.Activity`, with no fields, a
-  default constructor and straight-line `onCreate`. Each method can use
-  up to 16 registers and 256 code units.
-- Supported instructions include `const/4` for orientation, `const-string`,
-  `new-instance`, `invoke-direct`, `invoke-super`, `invoke-virtual` and
-  `return-void`.
-- The Activity can call `super.onCreate`, `setTitle` and `setContentView`.
-  Content can be a `TextView` or a single `LinearLayout` with `TextView`
-  children. The host supports `setText`, `addView` and `setOrientation`,
-  with up to 32 views and 1,024 UTF-16 units per string.
+On macOS, open a native AppKit window to interact with the same Activity.
+
+```sh
+./build-release/ps5droid-host --window path/to/app.apk
+```
+
+Close the window or press Escape to quit. Fields and widgets persist across
+clicks in the same invocation. Launching again creates a fresh Activity.
+An unsupported operation or unavailable button ends the session with exit
+code 1. Invalid command syntax returns 2.
+
+### Supported APK subset
+
+- One DEX 035 Activity class with a default constructor, `onCreate` and
+  optional `onClick`. The Activity can register itself as a button listener
+  with `setOnClickListener(this)`. Separate listener classes are unsupported.
+- Up to 64 instance fields holding Java integers, booleans or supported views.
+  Integer addition, subtraction, multiplication, literal XOR, selected forward
+  branches, equality checks and `Integer.toString(int)` are supported.
+- One TextView, Button or flat LinearLayout of labels and buttons. AppKit
+  presents native controls. The CLI separates vertical labels with line
+  breaks and horizontal labels with spaces.
+- Up to 16 registers and 256 code units per method, 32 views per session
+  and 1,024 UTF-16 units per string. Backward jumps are unsupported.
 
 Use trusted APKs only. The host lacks signature verification, full DEX
-verification and process isolation. This command does not start ART, inflate
-resources, render graphics or change the PS5 payload.
+verification and process isolation. It does not start ART, inflate resources,
+implement the full Android lifecycle or change the PS5 payload.
 
 ## PS5 build (requires a jailbroken console + ps5-payload-sdk)
 

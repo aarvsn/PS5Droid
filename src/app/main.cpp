@@ -7,6 +7,7 @@
 //
 // The PS5 payload entry point lives in app/ps5_main.cpp and is only built
 // with the ps5-payload-sdk toolchain.
+#include <charconv>
 #include <cstdio>
 #include <cstring>
 
@@ -19,6 +20,10 @@
 #include "version.h"
 
 using namespace ps5droid;
+
+#ifdef __APPLE__
+int run_activity_window(const std::string& path);
+#endif
 
 namespace {
 
@@ -204,18 +209,45 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    if (argc > 1 && strcmp(argv[1], "--run-apk") == 0) {
+#ifdef __APPLE__
+    if (argc > 1 && strcmp(argv[1], "--window") == 0) {
         if (argc != 3) {
-            fprintf(stderr, "usage: ps5droid-host --run-apk FILE.apk\n");
+            fprintf(stderr, "usage: ps5droid-host --window FILE.apk\n");
             return 2;
         }
-        auto result = android::run_activity(argv[2]);
+        return run_activity_window(argv[2]);
+    }
+#endif
+    if (argc > 1 && strcmp(argv[1], "--run-apk") == 0) {
+        if (argc < 3 || (argc - 3) % 2) {
+            fprintf(stderr, "usage: ps5droid-host --run-apk FILE.apk [--click NUMBER]...\n");
+            return 2;
+        }
+        std::vector<unsigned> clicks;
+        for (int i = 3; i < argc; i += 2) {
+            unsigned id = 0;
+            const char* end = argv[i + 1] + strlen(argv[i + 1]);
+            auto parsed = std::from_chars(argv[i + 1], end, id);
+            if (strcmp(argv[i], "--click") || parsed.ec != std::errc{} || parsed.ptr != end ||
+                !id || id > 32) {
+                fprintf(stderr, "Expected --click followed by a button number from 1 to 32.\n");
+                return 2;
+            }
+            clicks.push_back(id);
+        }
+        size_t pos = 0;
+        auto result = android::run_activity(argv[2], [&](const android::ActivityResult&) {
+            return pos < clicks.size() ? clicks[pos++] : 0u;
+        });
         if (!result.error.empty()) {
             fprintf(stderr, "Activity failed: %s\n", result.error.c_str());
             return 1;
         }
-        printf("Host DEX interpreter | %s.onCreate\nTitle: %s\nContent:\n%s\n",
-               result.activity.c_str(), result.title.c_str(), result.text.c_str());
+        printf("Host DEX interpreter | %s.%s\nTitle: %s\nContent:\n%s\n", result.activity.c_str(),
+               clicks.empty() ? "onCreate" : "onClick", result.title.c_str(), result.text.c_str());
+        for (const auto& widget : result.widgets)
+            if (widget.action)
+                printf("[%u] %s\n", widget.action, widget.text.c_str());
         return 0;
     }
 
@@ -237,7 +269,11 @@ int main(int argc, char** argv) {
 
     demo_linux_abi();
     print_matrix_summary();
-    printf("usage: ps5droid-host [--run-apk FILE.apk | --matrix | --vulkan | --start-attempt | "
+#ifdef __APPLE__
+    printf("macOS window: ps5droid-host --window FILE.apk\n");
+#endif
+    printf("usage: ps5droid-host [--run-apk FILE.apk [--click NUMBER]... | --matrix | --vulkan | "
+           "--start-attempt | "
            "--version]\n");
     return 0;
 }
