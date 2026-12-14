@@ -165,7 +165,7 @@ endif()
 # Host runtime (CLI research harness). Never built for the PS5.
 # ---------------------------------------------------------------------------
 if(PS5DROID_BUILD_HOST AND NOT PROSPERO)
-    add_executable(ps5droid-host src/app/main.cpp)
+    add_executable(ps5droid-host src/app/main.cpp src/android/activity_host.cpp)
     target_link_libraries(ps5droid-host PRIVATE ps5droid_core)
     target_compile_options(ps5droid-host PRIVATE -Wall -Wextra)
 endif()

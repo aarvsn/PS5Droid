@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "android/activity_host.h"
 #include "android/runtime_manager.h"
 #include "android/vulkan_driver.h"
 #include "compat/linux_abi.h"
@@ -203,6 +204,21 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    if (argc > 1 && strcmp(argv[1], "--run-apk") == 0) {
+        if (argc != 3) {
+            fprintf(stderr, "usage: ps5droid-host --run-apk FILE.apk\n");
+            return 2;
+        }
+        auto result = android::run_activity(argv[2]);
+        if (!result.error.empty()) {
+            fprintf(stderr, "Activity failed: %s\n", result.error.c_str());
+            return 1;
+        }
+        printf("Host DEX interpreter | %s.onCreate\nTitle: %s\nContent:\n%s\n",
+               result.activity.c_str(), result.title.c_str(), result.text.c_str());
+        return 0;
+    }
+
     print_banner();
     run_probes();
 
@@ -221,6 +237,7 @@ int main(int argc, char** argv) {
 
     demo_linux_abi();
     print_matrix_summary();
-    printf("usage: ps5droid-host [--matrix | --vulkan | --start-attempt | --version]\n");
+    printf("usage: ps5droid-host [--run-apk FILE.apk | --matrix | --vulkan | --start-attempt | "
+           "--version]\n");
     return 0;
 }
