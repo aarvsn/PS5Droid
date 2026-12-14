@@ -257,6 +257,9 @@ bool ApkArchive::read_entry(const std::string& name, std::vector<uint8_t>* out, 
     if (entry.compressed_size > kMaxCompressedEntry)
         return fail("APK entry is too large: " + name);
 
+    if (entry.uncompressed_size > max_size)
+        return fail("APK entry exceeds the configured ceiling: " + name);
+
     uint8_t local[30];
     if (static_cast<uint64_t>(entry.local_header_offset) + sizeof(local) > file_size_ ||
         !read_exact(fd_, entry.local_header_offset, local, sizeof(local))) {

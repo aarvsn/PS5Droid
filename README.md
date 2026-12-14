@@ -6,7 +6,8 @@ PS5Droid is an open-source systems-research project that investigates —
 step by step, with test evidence — what it would take to run Android
 application components directly inside a native PS5 homebrew payload.
 It is *not* a Linux boot, a VM, an emulator image, or a Waydroid port,
-and it does **not** claim to run Android apps today. Every capability
+and general Android app execution remains open. The host CLI can interpret
+a [limited Activity](#run-a-single-activity-on-the-host) from an APK. Every capability
 this repository ships is either tested on the host, implemented against
 verified console APIs but not yet console-executed, or honestly marked
 not implemented / blocked.
@@ -129,6 +130,40 @@ ctest --test-dir build --output-on-failure
 ./build/ps5droid-host --vulkan   # official Vulkan driver support report
 ./build/ps5droid-host --version  # release version
 ```
+
+## Run a single Activity on the host
+
+Build the release CLI and pass it a trusted APK.
+
+```sh
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DPS5DROID_BUILD_TESTS=OFF
+cmake --build build-release --target ps5droid-host
+./build-release/ps5droid-host --run-apk path/to/app.apk
+```
+
+The CLI resolves the sole Activity declared in the binary manifest and
+interprets its constructor and `onCreate` from `classes.dex`. It prints the
+Activity name, title and final text content to the terminal. Vertical layouts
+separate labels with line breaks and horizontal layouts use spaces.
+Unsupported calls or malformed input detected during execution discard
+the partial output and return exit code 1. Incorrect usage returns 2.
+
+The supported subset is narrow.
+
+- One DEX 035 class extending `android.app.Activity`, with no fields, a
+  default constructor and straight-line `onCreate`. Each method can use
+  up to 16 registers and 256 code units.
+- Supported instructions include `const/4` for orientation, `const-string`,
+  `new-instance`, `invoke-direct`, `invoke-super`, `invoke-virtual` and
+  `return-void`.
+- The Activity can call `super.onCreate`, `setTitle` and `setContentView`.
+  Content can be a `TextView` or a single `LinearLayout` with `TextView`
+  children. The host supports `setText`, `addView` and `setOrientation`,
+  with up to 32 views and 1,024 UTF-16 units per string.
+
+Use trusted APKs only. The host lacks signature verification, full DEX
+verification and process isolation. This command does not start ART, inflate
+resources, render graphics or change the PS5 payload.
 
 ## PS5 build (requires a jailbroken console + ps5-payload-sdk)
 

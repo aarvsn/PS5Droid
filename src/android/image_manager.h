@@ -70,6 +70,7 @@ struct BinaryAxmlResult {
     int target_sdk_version = 0;
     int version_code = 0;
     std::string version_name;
+    std::string activity_name; // First declaration, possibly package-relative.
     size_t activity_count = 0;
     std::vector<std::string> permissions;
     std::string failure_note;

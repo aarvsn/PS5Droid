@@ -539,6 +539,11 @@ BinaryAxmlResult parse_binary_axml(const uint8_t* data, size_t size) {
                 size_t pool_start_off = off + strings_start;
                 size_t offsets_off = off + 28;
 
+                if (string_count > (chunk_size - 28) / 4) {
+                    res.ok = false;
+                    res.failure_note = "invalid AXML string offset table";
+                    return res;
+                }
                 string_table.resize(string_count);
                 for (uint32_t i = 0; i < string_count; ++i) {
                     if (offsets_off + i * 4 + 4 > off + chunk_size)
@@ -648,6 +653,9 @@ BinaryAxmlResult parse_binary_axml(const uint8_t* data, size_t size) {
                         } else if (attr_name == "versionName") {
                             res.version_name = val_str;
                         }
+                    } else if (tag_name == "activity" && res.activity_count == 1 &&
+                               attr_name == "name") {
+                        res.activity_name = val_str;
                     } else if (tag_name == "uses-sdk") {
                         res.ok = true;
                         if (attr_name == "minSdkVersion") {
