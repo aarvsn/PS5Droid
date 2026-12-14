@@ -1,7 +1,7 @@
 // PS5Droid - threads, synchronization and time platform implementation.
 //
-// Portable core built on C11 threads (threads.h). This was chosen because
-// both backends provide it:
+// macOS lacks C11 threads. Use pthreads there for fallible thread creation
+// and standard C++ synchronization. Other targets provide C11 threads:
 //   * glibc since 2.28 on Linux hosts.
 //   * ps5-payload-sdk libc ships thrd.c / mtx.c / cnd.c (verified in the
 //     SDK source tree).
@@ -19,7 +19,12 @@
 #include <vector>
 
 extern "C" {
+#ifdef __APPLE__
+#include <pthread.h>
+#include <sched.h>
+#else
 #include <threads.h>
+#endif
 #include <time.h>
 }
 
@@ -44,17 +49,29 @@ void sleep_ns(uint64_t ns) {
     struct timespec ts;
     ts.tv_sec = static_cast<time_t>(ns / 1000000000ull);
     ts.tv_nsec = static_cast<long>(ns % 1000000000ull);
+#ifdef __APPLE__
+    nanosleep(&ts, nullptr);
+#else
     thrd_sleep(&ts, nullptr);
+#endif
 }
 
 void yield_thread() {
+#ifdef __APPLE__
+    sched_yield();
+#else
     thrd_yield();
+#endif
 }
 
 uint32_t current_thread_id() {
     // thrd_t is an opaque handle on both backends; we only need a value that
     // is distinct per live thread. Fold the pointer bits into 32 bits.
+#ifdef __APPLE__
+    pthread_t self = pthread_self();
+#else
     thrd_t self = thrd_current();
+#endif
     uintptr_t raw = 0;
     memcpy(&raw, &self, sizeof(raw) < sizeof(self) ? sizeof(raw) : sizeof(self));
     raw ^= raw >> 33;
@@ -74,7 +91,11 @@ struct ThreadCtx {
     void* ctx;
 };
 
+#ifdef __APPLE__
+void* thread_trampoline(void* raw) {
+#else
 int thread_trampoline(void* raw) {
+#endif
     ThreadCtx* tc = static_cast<ThreadCtx*>(raw);
     Thread::Fn fn = tc->fn;
     void* ctx = tc->ctx;
@@ -96,8 +117,13 @@ bool Thread::start(Fn fn, void* ctx) {
     fn_ = fn;
     ctx_ = ctx;
     ThreadCtx* tc = new ThreadCtx{fn, ctx};
+#ifdef __APPLE__
+    auto* t = new pthread_t;
+    if (pthread_create(t, nullptr, thread_trampoline, tc) != 0) {
+#else
     thrd_t* t = new thrd_t;
     if (thrd_create(t, thread_trampoline, tc) != thrd_success) {
+#endif
         delete t;
         delete tc;
         return false;
@@ -110,8 +136,13 @@ bool Thread::start(Fn fn, void* ctx) {
 bool Thread::join() {
     if (!started_ || joined_)
         return false;
+#ifdef __APPLE__
+    auto* t = static_cast<pthread_t*>(handle_);
+    if (pthread_join(*t, nullptr) != 0) {
+#else
     thrd_t* t = static_cast<thrd_t*>(handle_);
     if (thrd_join(*t, nullptr) != thrd_success) {
+#endif
         return false;
     }
     delete t;
@@ -124,6 +155,37 @@ bool Thread::join() {
 // Mutex / CondVar
 // ---------------------------------------------------------------------------
 
+#ifdef __APPLE__
+struct Mutex::Impl : std::mutex {};
+struct CondVar::Impl : std::condition_variable {};
+
+Mutex::Mutex() : impl_(new Impl) {}
+Mutex::~Mutex() {
+    delete impl_;
+}
+void Mutex::lock() {
+    impl_->lock();
+}
+void Mutex::unlock() {
+    impl_->unlock();
+}
+
+CondVar::CondVar() : impl_(new Impl) {}
+CondVar::~CondVar() {
+    delete impl_;
+}
+void CondVar::wait(Mutex& mutex) {
+    std::unique_lock<std::mutex> lock(*mutex.impl_, std::adopt_lock);
+    impl_->wait(lock);
+    lock.release(); // The caller still owns the mutex.
+}
+void CondVar::notify_one() {
+    impl_->notify_one();
+}
+void CondVar::notify_all() {
+    impl_->notify_all();
+}
+#else
 struct Mutex::Impl {
     mtx_t mtx;
 };
@@ -166,6 +228,7 @@ void CondVar::notify_one() {
 void CondVar::notify_all() {
     cnd_broadcast(&impl_->cnd);
 }
+#endif
 
 // ---------------------------------------------------------------------------
 // Futex

@@ -159,11 +159,13 @@ PS5DROID_TEST(android_directory_mount_resolution_and_symlinks) {
     CHECK_MSG(have_build && have_bin, "directory listing mismatch");
 
     bool allowed = false;
-    CHECK_MSG(fs.access("/system/build.prop", 10001, 10001, 4, &allowed, &error), error.c_str());
+    CHECK_MSG(fs.access("/system/build.prop", geteuid(), getegid(), 4, &allowed, &error),
+              error.c_str());
     CHECK_MSG(allowed, "owner read access denied");
-    CHECK_MSG(fs.access("/system/build.prop", 10001, 10001, 2, &allowed, &error), error.c_str());
+    CHECK_MSG(fs.access("/system/build.prop", geteuid(), getegid(), 2, &allowed, &error),
+              error.c_str());
     CHECK_MSG(!allowed, "read-only mount must deny write access");
-    CHECK_MSG(fs.access("/data", 10001, 10001, 2, &allowed, &error), error.c_str());
+    CHECK_MSG(fs.access("/data", geteuid(), getegid(), 2, &allowed, &error), error.c_str());
     CHECK_MSG(allowed, "writable data mount must allow owner write");
 
     AndroidRoot narrow;

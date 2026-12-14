@@ -37,31 +37,51 @@ void* map_anon(SyscallDispatch* d, size_t len) {
 
 } // namespace
 
+PS5DROID_TEST(mapping_lengths_round_to_host_pages) {
+    CompatMemory mem;
+    SyscallDispatch d(&mem);
+    const size_t page = ps5droid::platform::page_size();
+    auto* p = static_cast<uint8_t*>(map_anon(&d, page + 1));
+    CHECK_MSG(p != nullptr, "unaligned mmap failed");
+    const auto addr = reinterpret_cast<uintptr_t>(p);
+    p[page] = 42;
+    CHECK_MSG(mem.munmap(addr, page).linux_errno == kEinval, "partial unmap must fail");
+    CHECK_MSG(mem.mremap(addr, page + 1, SIZE_MAX, kMremapMaymove).linux_errno == kEnomem,
+              "overflowing growth must fail");
+    CHECK_MSG(p[page] == 42, "failed remap changed the original mapping");
+    auto result = mem.mremap(addr, page + 1, 3 * page - 1, kMremapMaymove);
+    CHECK_MSG(result.address != nullptr, "unaligned remap failed");
+    CHECK_MSG(mem.munmap(reinterpret_cast<uintptr_t>(result.address), 3 * page - 1).linux_errno ==
+                  0,
+              "unaligned whole mapping unmap failed");
+}
+
 PS5DROID_TEST(mremap_and_madvise) {
     CompatMemory mem;
     SyscallDispatch d(&mem);
 
-    uint8_t* p = static_cast<uint8_t*>(map_anon(&d, 4096));
+    const size_t page = ps5droid::platform::page_size();
+    uint8_t* p = static_cast<uint8_t*>(map_anon(&d, page));
     CHECK_MSG(p != nullptr, "initial mmap failed");
-    memset(p, 0x5A, 4096);
+    memset(p, 0x5A, page);
 
     // Grow with MREMAP_MAYMOVE: contents preserved, address may move.
     SyscallArgs grow{};
     grow.a[0] = reinterpret_cast<uint64_t>(p);
-    grow.a[1] = 4096;
-    grow.a[2] = 8192;
+    grow.a[1] = page;
+    grow.a[2] = 2 * page;
     grow.a[3] = kMremapMaymove;
     DispatchResult g = d.invoke(kMremap, grow);
     CHECK_MSG(g.ret > 0, "mremap MAYMOVE grow failed");
     uint8_t* grown = reinterpret_cast<uint8_t*>(g.ret);
-    CHECK_MSG(grown[0] == 0x5A && grown[4095] == 0x5A, "mremap grow lost data");
-    memset(grown + 4096, 0xA5, 4096);
+    CHECK_MSG(grown[0] == 0x5A && grown[page - 1] == 0x5A, "mremap grow lost data");
+    memset(grown + page, 0xA5, page);
 
     // Grow without MAYMOVE is refused.
     SyscallArgs no_move{};
     no_move.a[0] = reinterpret_cast<uint64_t>(grown);
-    no_move.a[1] = 8192;
-    no_move.a[2] = 16384;
+    no_move.a[1] = 2 * page;
+    no_move.a[2] = 4 * page;
     no_move.a[3] = 0;
     DispatchResult nm = d.invoke(kMremap, no_move);
     CHECK_MSG(nm.ret == -1 && nm.err == kEnomem, "grow without MAYMOVE must ENOMEM");
@@ -69,8 +89,8 @@ PS5DROID_TEST(mremap_and_madvise) {
     // Shrink in place.
     SyscallArgs shrink{};
     shrink.a[0] = reinterpret_cast<uint64_t>(grown);
-    shrink.a[1] = 8192;
-    shrink.a[2] = 4096;
+    shrink.a[1] = 2 * page;
+    shrink.a[2] = page;
     shrink.a[3] = 0;
     DispatchResult s = d.invoke(kMremap, shrink);
     CHECK_MSG(s.ret == static_cast<int64_t>(reinterpret_cast<uint64_t>(grown)),
@@ -79,27 +99,27 @@ PS5DROID_TEST(mremap_and_madvise) {
     // MADV_DONTNEED zeroes the anonymous private range.
     SyscallArgs adv{};
     adv.a[0] = reinterpret_cast<uint64_t>(grown);
-    adv.a[1] = 4096;
+    adv.a[1] = page;
     adv.a[2] = kMadvDontneed;
     CHECK_MSG(d.invoke(kMadvise, adv).ret == 0, "MADV_DONTNEED failed");
-    CHECK_MSG(grown[0] == 0 && grown[4095] == 0, "MADV_DONTNEED must zero pages");
+    CHECK_MSG(grown[0] == 0 && grown[page - 1] == 0, "MADV_DONTNEED must zero pages");
 
     SyscallArgs normal{};
     normal.a[0] = reinterpret_cast<uint64_t>(grown);
-    normal.a[1] = 4096;
+    normal.a[1] = page;
     normal.a[2] = kMadvNormal;
     CHECK_MSG(d.invoke(kMadvise, normal).ret == 0, "MADV_NORMAL failed");
 
     SyscallArgs bad{};
     bad.a[0] = reinterpret_cast<uint64_t>(grown);
-    bad.a[1] = 4096;
+    bad.a[1] = page;
     bad.a[2] = 12345;
     DispatchResult br = d.invoke(kMadvise, bad);
     CHECK_MSG(br.ret == -1 && br.err == kEinval, "unknown advice must EINVAL");
 
     SyscallArgs unmap{};
     unmap.a[0] = reinterpret_cast<uint64_t>(grown);
-    unmap.a[1] = 4096;
+    unmap.a[1] = page;
     CHECK_MSG(d.invoke(kMunmap, unmap).ret == 0, "munmap failed");
 }
 

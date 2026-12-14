@@ -35,6 +35,15 @@ jobs:
           done
           ! grep -RInE 'fake (SDK|implementation)|return success; *// *placeholder|TODO: pretend' src tests
 
+  macos:
+    name: macOS host build & tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+
   host:
     name: host build & tests (${{ matrix.compiler }})
     runs-on: ubuntu-24.04

@@ -407,7 +407,7 @@ bool linux_to_host_sockaddr(const void* src, uint32_t len, void* dst, uint32_t d
             return false;
         }
         std::memcpy(out.sun_path, static_cast<const char*>(src) + 2, path_len);
-#if defined(PS5DROID_PLATFORM_PS5) || defined(__FreeBSD__)
+#if defined(PS5DROID_PLATFORM_PS5) || defined(__FreeBSD__) || defined(__APPLE__)
         if (path_len > 0 && out.sun_path[0] == '\0') {
             if (err)
                 *err = linux_abi::kEafnosupport;
@@ -442,7 +442,7 @@ bool linux_to_host_sockaddr(const void* src, uint32_t len, void* dst, uint32_t d
         out.sin_family = AF_INET;
         out.sin_port = in.port;
         std::memcpy(&out.sin_addr.s_addr, &in.addr, sizeof(in.addr));
-#if defined(PS5DROID_PLATFORM_PS5) || defined(__FreeBSD__)
+#if defined(PS5DROID_PLATFORM_PS5) || defined(__FreeBSD__) || defined(__APPLE__)
         out.sin_len = static_cast<uint8_t>(sizeof(out));
 #endif
         if (sizeof(out) > dst_cap) {
@@ -470,7 +470,7 @@ bool linux_to_host_sockaddr(const void* src, uint32_t len, void* dst, uint32_t d
         out.sin6_flowinfo = in.flowinfo;
         std::memcpy(&out.sin6_addr, in.addr, sizeof(in.addr));
         out.sin6_scope_id = in.scope_id;
-#if defined(PS5DROID_PLATFORM_PS5) || defined(__FreeBSD__)
+#if defined(PS5DROID_PLATFORM_PS5) || defined(__FreeBSD__) || defined(__APPLE__)
         out.sin6_len = static_cast<uint8_t>(sizeof(out));
 #endif
         if (sizeof(out) > dst_cap) {
@@ -499,14 +499,8 @@ bool host_to_linux_sockaddr(const void* src, uint32_t len, void* dst, uint32_t d
         return false;
     }
 
-    uint16_t guest_family = 0;
-    std::memcpy(&guest_family, src, sizeof(guest_family));
-    int family = guest_family;
-#if defined(PS5DROID_PLATFORM_PS5) || defined(__FreeBSD__)
-    // sockaddr_storage.ss_family is at offset 0 in the BSD layout.
-    const auto* raw = static_cast<const sockaddr*>(src);
-    family = raw->sa_family;
-#endif
+    // BSD hosts store a length byte before the family.
+    const int family = static_cast<const sockaddr*>(src)->sa_family;
 
     if (family == AF_UNIX) {
         if (len < static_cast<uint32_t>(offsetof(sockaddr_un, sun_path))) {
