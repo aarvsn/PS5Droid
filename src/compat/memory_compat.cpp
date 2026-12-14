@@ -14,6 +14,8 @@ constexpr size_t kHeapSize = 1024 * 1024; // 1 MiB brk arena
 
 size_t page_align_up_sz(size_t v) {
     size_t ps = platform::page_size();
+    if (v > SIZE_MAX - (ps - 1))
+        return 0;
     return (v + ps - 1) & ~(ps - 1);
 }
 
@@ -53,6 +55,8 @@ MapResult CompatMemory::mmap(uintptr_t hint, size_t length, int prot, int flags,
     (void)hint; // treated as a suggestion only; the allocator picks pages
 
     size_t aligned = page_align_up_sz(length);
+    if (!aligned)
+        return {nullptr, linux_abi::kEnomem, "mapping length overflow"};
     void* p = platform::map_anonymous(aligned);
     if (p == nullptr) {
         return {nullptr, linux_abi::kEnomem, "host map_anonymous failed"};
@@ -77,10 +81,11 @@ MapResult CompatMemory::munmap(uintptr_t address, size_t length) {
     if (length == 0) {
         return {nullptr, linux_abi::kEinval, "munmap length is zero"};
     }
+    const size_t aligned = page_align_up_sz(length);
     for (size_t i = 0; i < mappings_.size(); ++i) {
         const Mapping& m = mappings_[i];
-        if (address == m.addr && length == m.size) {
-            if (!platform::unmap(reinterpret_cast<void*>(address), length)) {
+        if (address == m.addr && aligned == m.size) {
+            if (!platform::unmap(reinterpret_cast<void*>(address), m.size)) {
                 return {nullptr, linux_abi::kEinval, "host unmap failed"};
             }
             mappings_.erase(mappings_.begin() + static_cast<long>(i));
@@ -105,11 +110,13 @@ MapResult CompatMemory::mremap(uintptr_t address, size_t old_length, size_t new_
         Mapping& m = mappings_[i];
         if (address != m.addr)
             continue;
-        if (old_length != m.size) {
+        if (page_align_up_sz(old_length) != m.size) {
             return {nullptr, linux_abi::kEinval, "old_size must match the tracked mapping size"};
         }
 
         size_t new_aligned = page_align_up_sz(new_length);
+        if (!new_aligned)
+            return {nullptr, linux_abi::kEnomem, "remap length overflow"};
         if (new_aligned <= m.size) {
             size_t tail = m.size - new_aligned;
             if (tail > 0 &&
