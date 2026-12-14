@@ -1,4 +1,4 @@
-// Host-only interpreter for an interactive Android Activity and a small view hierarchy.
+// Portable interpreter for an interactive Android Activity and a small view hierarchy.
 #include "android/activity_host.h"
 
 #include <algorithm>
@@ -554,10 +554,17 @@ ActivityResult run_activity(const std::string& path, const ActivityInput& input)
     if (!archive || !archive->read_entry("AndroidManifest.xml", &xml, 256 * 1024, &error) ||
         !archive->read_entry("classes.dex", &dex, kDexLimit, &error))
         return {{}, {}, {}, error, {}};
+    if (archive->has_entry("classes2.dex"))
+        return {{}, {}, {}, "expected one DEX file", {}};
+    return run_activity_data(xml, dex, input);
+}
+
+ActivityResult run_activity_data(const std::vector<uint8_t>& xml, const std::vector<uint8_t>& dex,
+                                 const ActivityInput& input) {
     auto manifest = parse_binary_axml(xml.data(), xml.size());
     std::string name = manifest.activity_name;
     if (!manifest.ok || manifest.package_name.empty() || manifest.activity_count != 1 ||
-        name.empty() || archive->has_entry("classes2.dex"))
+        name.empty())
         return {{}, {}, {}, "expected a single named Activity and one DEX file", {}};
     if (name.front() == '.')
         name = manifest.package_name + name;

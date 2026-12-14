@@ -179,7 +179,7 @@ code 1. Invalid command syntax returns 2.
 
 Use trusted APKs only. The host lacks signature verification, full DEX
 verification and process isolation. It does not start ART, inflate resources,
-implement the full Android lifecycle or change the PS5 payload.
+implement the full Android lifecycle or access PS5 hardware.
 
 ## PS5 build (requires a jailbroken console + ps5-payload-sdk)
 
@@ -201,6 +201,33 @@ Deploy with `prospero-deploy` over the ELF loader (port 9021). See
 [`docs/development.md`](docs/development.md) for prerequisites and
 console caveats. **`ps5droid.elf` is a payload, not a PKG**, and has not
 been run on a console from this project yet.
+
+### Optional embedded Activity
+
+The public [ps5-payload-sdk v0.50](https://github.com/ps5-payload-dev/sdk/releases/tag/v0.50)
+cross-build supports bundling one trusted Activity. This is experimental.
+The standard build omits the interpreter and the Run APK menu entry.
+For the optional build, use Python 3.8 or newer and set the CMake file path
+`PS5DROID_APK` to an APK you control. Use a separate build directory for
+each release configuration. To return to the standard configuration,
+clear the cached path with `-DPS5DROID_APK=`.
+
+The build embeds only binary AndroidManifest.xml and classes.dex. It requires
+DEX 035, a manifest up to 256 KiB and bytecode up to 8 MiB. Code and labels
+from the APK become part of the ELF. Resources and native libraries are
+excluded. The same Activity restrictions as the host interpreter apply.
+Compiling the ELF cannot establish that an app's methods are supported.
+
+Select **Run APK**. Up and Down move between rows, Cross activates a
+button, Circle returns to the launcher and Options exits. The framebuffer
+presents a flat list of 13 rows per page with a limited bitmap font.
+Long labels are shortened. Unsupported glyphs appear as underscores.
+
+Console validation remains open. Check display initialization, controller
+navigation, a single action per button press, repeated entry and exit,
+reconnection after a controller disconnect, and clean resource release
+on physical hardware. Record the console environment and ELF digest
+alongside any result. Host simulation cannot establish these properties.
 
 ## Licensing
 

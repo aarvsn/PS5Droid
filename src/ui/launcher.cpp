@@ -9,6 +9,9 @@ LauncherModel::LauncherModel() {
         {"Status", LauncherAction::kShowStatus},
         {"Platform Probes", LauncherAction::kShowProbes},
         {"Linux ABI Matrix", LauncherAction::kShowCompatMatrix},
+#ifdef PS5DROID_EMBED_ACTIVITY
+        {"Run APK", LauncherAction::kRunActivity},
+#endif
         {"Android Environment", LauncherAction::kShowAndroidEnv},
         {"About", LauncherAction::kShowAbout},
         {"Exit", LauncherAction::kExit},
