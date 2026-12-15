@@ -36,6 +36,10 @@
 #include "ui/screens.h"
 #include "version.h"
 
+#ifdef PS5DROID_EMBED_ACTIVITY
+#include "ui/activity_screen.h"
+#endif
+
 using namespace ps5droid;
 
 namespace {
@@ -100,6 +104,18 @@ void show_menu(platform::Framebuffer* fb, const ui::LauncherModel& launcher) {
                     kTextColor, 2);
 }
 
+#ifdef PS5DROID_EMBED_ACTIVITY
+bool run_embedded_activity(platform::DisplayBackend& display, platform::InputBackend& input,
+                           platform::PadState& pad) {
+    ui::ActivityScreen screen(display, input, pad);
+    auto result = android::run_bundled_activity(
+        [&](const android::ActivityResult& frame) { return screen.interact(frame); });
+    if (!result.error.empty() && !screen.exiting())
+        screen.interact(result);
+    return !screen.exiting();
+}
+#endif
+
 void run_launcher(platform::DisplayBackend* display, platform::InputBackend* input) {
     ui::LauncherModel launcher;
     android::RuntimeManager manager;
@@ -153,7 +169,8 @@ void run_launcher(platform::DisplayBackend* display, platform::InputBackend* inp
             break;
         }
 
-        display->present();
+        if (!display->present())
+            break;
 
         if (input->poll(&pad)) {
             bool edge_up = pad.up && !prev_up;
@@ -187,6 +204,11 @@ void run_launcher(platform::DisplayBackend* display, platform::InputBackend* inp
                     case ui::LauncherAction::kShowAbout:
                         screen = ScreenId::kAbout;
                         break;
+#ifdef PS5DROID_EMBED_ACTIVITY
+                    case ui::LauncherAction::kRunActivity:
+                        running = run_embedded_activity(*display, *input, pad);
+                        break;
+#endif
                     case ui::LauncherAction::kShowAndroidEnv:
                         // The environment screen IS the honest status: the
                         // start attempt is always blocked today.

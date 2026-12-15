@@ -17,6 +17,7 @@ enum class LauncherAction {
     kShowProbes,
     kShowCompatMatrix,
     kShowAndroidEnv,
+    kRunActivity,
     kShowAbout,
     kExit,
 };

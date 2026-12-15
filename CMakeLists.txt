@@ -166,6 +166,13 @@ endif()
 # ---------------------------------------------------------------------------
 if(PS5DROID_BUILD_HOST AND NOT PROSPERO)
     add_executable(ps5droid-host src/app/main.cpp src/android/activity_host.cpp)
+    if(APPLE)
+        enable_language(OBJCXX)
+        target_sources(ps5droid-host PRIVATE src/app/activity_window.mm)
+        set_source_files_properties(src/app/activity_window.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+        set_target_properties(ps5droid-host PROPERTIES OBJCXX_STANDARD 17)
+        target_link_libraries(ps5droid-host PRIVATE "-framework AppKit")
+    endif()
     target_link_libraries(ps5droid-host PRIVATE ps5droid_core)
     target_compile_options(ps5droid-host PRIVATE -Wall -Wextra)
 endif()
@@ -214,17 +221,48 @@ endif()
 # ---------------------------------------------------------------------------
 # Native PS5 payload (ps5droid.elf). Built ONLY with the SDK toolchain.
 # ---------------------------------------------------------------------------
+set(PS5DROID_APK "" CACHE FILEPATH "Optional trusted single-Activity APK to bundle in the PS5 build")
+if(PS5DROID_APK AND NOT PROSPERO)
+    message(FATAL_ERROR "PS5DROID_APK requires the PS5 toolchain. Use --run-apk on the host.")
+endif()
 if(PROSPERO)
-    add_executable(ps5droid
+    add_executable(ps5droid_console
         src/app/ps5_main.cpp
         src/platform/ps5/display_ps5.cpp
         src/platform/ps5/input_ps5.cpp
     )
-    set_target_properties(ps5droid PROPERTIES OUTPUT_NAME "ps5droid.elf")
-    target_link_libraries(ps5droid PRIVATE ps5droid_core)
-    target_compile_options(ps5droid PRIVATE -Wall -Wextra)
+    set(activity_hash "standard")
+    if(PS5DROID_APK)
+        find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+        # Give each APK a distinct translation unit. Coarse Make timestamps can
+        # otherwise leave the previous app linked after rapid reconfiguration.
+        file(SHA256 "${PS5DROID_APK}" activity_hash)
+        set(activity_data "${CMAKE_CURRENT_BINARY_DIR}/activity_${activity_hash}.cpp")
+        set(embed_script "${CMAKE_CURRENT_SOURCE_DIR}/tools/ps5/embed_activity.py")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PS5DROID_APK}")
+        add_custom_command(OUTPUT "${activity_data}"
+            COMMAND "${Python3_EXECUTABLE}" "${embed_script}" "${PS5DROID_APK}"
+                    "${activity_data}" "${activity_hash}"
+            DEPENDS "${PS5DROID_APK}" "${embed_script}"
+            VERBATIM)
+        target_sources(ps5droid_console PRIVATE src/android/activity_host.cpp src/ui/activity_screen.cpp
+                       "${activity_data}")
+        target_compile_definitions(ps5droid_core PUBLIC PS5DROID_EMBED_ACTIVITY)
+    endif()
+    # Keep one linked image per selection. Re-selecting a cached APK must
+    # publish its ELF even when Make sees no reason to relink that image.
+    set_target_properties(ps5droid_console PROPERTIES OUTPUT_NAME "ps5droid.elf"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/images/${activity_hash}")
+    add_custom_target(ps5droid ALL
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:ps5droid_console>"
+                "${CMAKE_CURRENT_BINARY_DIR}/ps5droid.elf"
+        DEPENDS ps5droid_console
+        BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/ps5droid.elf"
+        VERBATIM)
+    target_link_libraries(ps5droid_console PRIVATE ps5droid_core)
+    target_compile_options(ps5droid_console PRIVATE -Wall -Wextra)
     # Firmware stub libraries provided by ps5-payload-sdk (sce_stubs).
-    target_link_libraries(ps5droid PRIVATE
+    target_link_libraries(ps5droid_console PRIVATE
         kernel SceVideoOut ScePad SceSystemService SceUserService)
 
     # Optional official Vulkan driver link (PS5_Vulkan / RADV archive
@@ -232,7 +270,7 @@ if(PROSPERO)
     # tokens of the official recipe; classification is compile-time and
     # the runtime manager and ui screens report it honestly.
     if(PS5DROID_VULKAN_ROOT)
-        target_link_options(ps5droid PRIVATE ${PS5DROID_VULKAN_LINK_OPTIONS})
+        target_link_options(ps5droid_console PRIVATE ${PS5DROID_VULKAN_LINK_OPTIONS})
         target_compile_definitions(ps5droid_core PUBLIC PS5DROID_VULKAN_DRIVER_LINKED=1)
         message(STATUS "PS5Droid: Vulkan driver link enabled "
                        "(PS5_Vulkan RADV archive via tools/radv-link.sh)")
