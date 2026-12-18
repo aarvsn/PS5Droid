@@ -50,6 +50,8 @@ src/
 │   │                         permissions and symlink-safe resolution
 │   ├── apk_archive.h/.cpp    ZIP central directory, CRC-checked extraction, native libs,
 │   │                         AppPackage metadata representation
+│   ├── activity_host.h/.cpp  bounded DEX 035 Activity interpreter, interactive state,
+│   │                         click dispatch and output formatting
 │   ├── bionic_runtime.h/.cpp environment, static TLS modules, fixed-region allocator,
 │   │                         runtime symbol hooks, auxv
 │   ├── audio_runtime.h/.cpp  format negotiation, sample conversion, channel mapping,
@@ -66,9 +68,11 @@ src/
 ├── ui/
 │   ├── launcher.cpp          menu state machine (portable)
 │   ├── bitmap_font.cpp       8x8 font authored in-repo + renderer
-│   └── screens.cpp           screen content builders shared by both entries
+│   ├── screens.cpp           screen content builders shared by both entries
+│   └── activity_screen.cpp   framebuffer rows + pad action mapping for embedded Activities
 └── app/
-    ├── main.cpp              host CLI: probes + ABI demo + matrix + version
+    ├── main.cpp              host CLI: probes + ABI demo + matrix + version + Activity runner
+    ├── activity_window.mm    macOS AppKit controls for --window (host only)
     └── ps5_main.cpp          PS5 payload entry (SDK builds only)
 ```
 
@@ -157,7 +161,7 @@ numbers and executes a curated subset:
 
 Everything else returns `-ENOSYS` with a *stable, explanatory note*
 sourced from the syscall table. The matrix (87 emulated / 14 partial /
-8 unsupported = 109 tracked at the v1.0.8 release) is data, not prose:
+8 unsupported = 109 tracked at the v1.0.9 release) is data, not prose:
 `ps5droid-host --matrix` prints it, tests pin the counts, and the
 release documents repeat them.
 
@@ -207,10 +211,12 @@ double-buffered video-out (direct memory, vsync flips via event queue)
 and the pad, then drives the launcher: every menu action has a real
 screen (probes, status with structured blockers, paged Linux ABI matrix
 via L1/R1, about), with all content built by the portable `ui/screens`
-module and pinned by host tests. It exits cleanly releasing direct
-memory. The firmware declarations it needs are hand-maintained in
-`sce_decls.h` with provenance notes (verified against ps5-payload-sdk
-stub symbols and the SDL port's working usage).
+module and pinned by host tests. With `PS5DROID_APK`, the launcher also
+exposes a pad-driven Run APK screen built from one embedded Activity.
+It exits cleanly releasing direct memory. The firmware declarations it
+needs are hand-maintained in `sce_decls.h` with provenance notes
+(verified against ps5-payload-sdk stub symbols and the SDL port's
+working usage).
 
 Status: **implemented, not executed on a console** — this is stated in
 the header, README and every status table. The build path exists and is
@@ -273,3 +279,8 @@ documented in `development.md`; CI cross-builds the ELF on every push.
    [`elf-loader.md`](elf-loader.md), [`bionic-runtime.md`](bionic-runtime.md),
    [`filesystem.md`](filesystem.md), [`binder.md`](binder.md),
    [`graphics-audio.md`](graphics-audio.md).
+9. **M9 Activity execution (v1.0.9)** — host-side DEX 035 Activity
+   interpreter with interactive `onClick` handling, native AppKit
+   controls on macOS, and an optional embedded Activity plus pad-driven
+   framebuffer screen in the PS5 payload. Host-tested; the console path
+   is experimental and has not been executed on hardware.

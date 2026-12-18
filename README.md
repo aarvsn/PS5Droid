@@ -17,7 +17,7 @@ Waydroid is used as an *architectural reference* only (see
 code is imported. Low-level console facts come from the open-source
 [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) ecosystem.
 
-## Current status (v1.0.8)
+## Current status (v1.0.9)
 
 | Area | Status |
 |---|---|
@@ -34,16 +34,18 @@ code is imported. Low-level console facts come from the open-source
 | Android image manifest + SHA-256 + read-only ext4 superblock probe + build.prop parser | **Implemented and tested (host)** |
 | APK inspection (binary AXML manifest parsing, STORED/fixed/dynamic-Huffman DEFLATE, ZIP entry extraction, native ABI detection, package name, app label, permissions & SDK levels) | **Implemented and tested (host)** |
 | Launcher UI model + 8x8 framebuffer font + shared screen builders | **Implemented and tested (host)** |
-| Native PS5 payload (`ps5droid.elf`, video-out + pad + probe/status/matrix/about screens) | **Implemented, NOT tested on console** |
+| Android Activity interpreter (`--run-apk`, `--click`, macOS `--window`) | **Implemented and tested (host)** |
+| Optional embedded Activity in the PS5 payload (`PS5DROID_APK`) | **Implemented; experimental, NOT tested on console** |
+| Native PS5 payload (`ps5droid.elf`, video-out + pad + probe/status/matrix/about screens, optional Run APK) | **Implemented, NOT tested on console** |
 | PS5 PKG packaging | **Not implemented** (ELF-payload path only) |
 | Audio output | **Architecture + null sink implemented/tested; no hardware output** (explicitly reported) |
 | GPU-accelerated Android graphics | **Validation interfaces only** (no rendering; Android compositor / SurfaceFlinger hosting remains open; the GPU-driver side is covered by the official PS5_Vulkan support) |
 
-Build status: host build + unit tests green (gcc and clang, ASan/UBSan
-clean). The PS5 target is cross-built in CI, using the official
-open-source SDK.
+Build status: host build + unit tests green (gcc and clang on Linux,
+Apple Clang on macOS, ASan/UBSan clean). The PS5 target is cross-built
+in CI, using the official open-source SDK.
 
-## Vulkan driver support (v1.0.8)
+## Vulkan driver support (v1.0.9)
 
 PS5Droid officially supports homebrew Vulkan drivers via the open-source
 [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) project: Mesa's

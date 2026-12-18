@@ -123,7 +123,7 @@ Consequences (all encoded in `src/compat/linux_abi.h` and tested in
   `rt_sigtimedwait` and `rt_sigqueueinfo` still return `-ENOSYS`.
   bionic's signal-heavy paths remain a known risk on Orbis.
 
-## 6. Linux ABI compatibility matrix (v1.0.8)
+## 6. Linux ABI compatibility matrix (v1.0.9)
 
 Authoritative live output: `./build/ps5droid-host --matrix`. Summary of
 the 109 tracked syscalls:
@@ -247,7 +247,7 @@ record pending signals but never deliver them. `rt_sigreturn`,
   Khronos EGL/GLES2 headers are bundled in the SDK; an SDL2 port (zlib)
   exists.
 * **[VERIFIED-SOURCE]** A homebrew Vulkan driver exists and is
-  PS5Droid's officially supported driver family since v1.0.7 (unchanged in v1.0.8):
+  PS5Droid's officially supported driver family since v1.0.7 (unchanged in v1.0.9):
   [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan)
   (GPL-3.0-or-later) builds Mesa's RADV from its PS5_Mesa fork
   (Mesa 26.2.0, `-Dradv-winsys=ps5`) reporting **Vulkan 1.4**; the

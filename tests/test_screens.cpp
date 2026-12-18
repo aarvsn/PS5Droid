@@ -46,7 +46,7 @@ PS5DROID_TEST(status_screen_shows_phase_and_blockers) {
     CHECK_MSG(lines[2].text == std::string("VERSION: ") + ps5droid::kVersion,
               "version line must carry the release version");
     CHECK_MSG(lines[3].text.find("VULKAN: RADV") != std::string::npos,
-              "v1.0.8 keeps the official Vulkan driver line");
+              "v1.0.9 keeps the official Vulkan driver line");
 
     bool has_process_blocker = false;
     for (const auto& l : lines) {

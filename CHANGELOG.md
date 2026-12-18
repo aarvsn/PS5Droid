@@ -4,6 +4,71 @@ All notable changes to PS5Droid are documented here. The project follows
 its honesty policy (docs/development.md, section 6): nothing in these
 notes claims console execution that has not happened.
 
+## [1.0.9] - 2026-12-17
+
+### Added (Activity execution and macOS support)
+
+* **Host Activity interpreter ([#10](https://github.com/aarvsn/PS5Droid/pull/10)).**
+  `ps5droid-host --run-apk FILE.apk` resolves one declared Activity from
+  the binary manifest, interprets its constructor and `onCreate` from a
+  bounded DEX 035 subset, and prints the resulting title, content and
+  numbered actions. Supports a standalone TextView or a flat
+  LinearLayout of labels and buttons, modified UTF-8 strings, and
+  updates after attachment. Entry sizes, registers, instructions and
+  views are bounded, and partial output is discarded when an
+  unsupported instruction or framework call interrupts execution.
+  Host-only: no ART, graphical rendering, APK signature verification or
+  process isolation.
+* **Interactive Activities and optional console embedding
+  ([#11](https://github.com/aarvsn/PS5Droid/pull/11)).** Activities keep
+  their fields and views alive after `onCreate` and respond to buttons
+  through their own `onClick(View)` bytecode. The host CLI accepts
+  repeated `--click NUMBER` arguments; on macOS, `--window FILE.apk`
+  displays native AppKit controls. The optional `PS5DROID_APK` CMake
+  setting embeds one trusted APK's binary manifest and DEX in the PS5
+  payload, adds a **Run APK** launcher entry, and maps D-pad, Cross,
+  Circle and Options to the framebuffer screen. The standard build omits
+  the interpreter and the menu entry. Linked images are separated by
+  APK digest so rapid selection changes cannot reuse a stale app.
+* **macOS CI ([#9](https://github.com/aarvsn/PS5Droid/pull/9)).** A
+  macOS build-and-test job now runs alongside the Linux and PS5 jobs.
+
+### Fixed
+
+* **macOS host builds ([#9](https://github.com/aarvsn/PS5Droid/pull/9)).**
+  Apple platforms use pthreads and C++ synchronization instead of the
+  unavailable `<threads.h>`, while other hosts retain C11 threads.
+* **16 KiB page handling ([#9](https://github.com/aarvsn/PS5Droid/pull/9)).**
+  Whole-mapping unmap and remap requests now round consistently with
+  `mmap`, size overflow is rejected, and failed remaps preserve the
+  original mapping.
+* **Darwin socket translation ([#9](https://github.com/aarvsn/PS5Droid/pull/9)).**
+  The native socket family is read through `sa_family` and Darwin socket
+  address lengths are populated correctly.
+* **Portable test fixtures ([#9](https://github.com/aarvsn/PS5Droid/pull/9)).**
+  Directory mount tests use the fixture owner's effective UID/GID, and
+  remap tests use the host page size.
+
+### Changed
+
+* Version bumped to 1.0.9 (`src/version.h`, CMake), pinned by tests.
+* README documents the host Activity interpreter, its supported APK
+  subset and the optional embedded Activity build.
+* The compatibility matrix is unchanged at 109 tracked syscalls
+  (87 emulated / 14 partial / 8 unsupported).
+
+### Validation status
+
+* Host tests: **154/154 passed** on Linux with gcc 14.2 during release
+  preparation. Pull requests #9 and #11 report **154/154** on macOS arm64
+  with 16 KiB pages, including AddressSanitizer and
+  UndefinedBehaviorSanitizer runs and repeated consecutive runs.
+* CI: all five jobs passed for #11 — Linux GCC, Linux Clang, macOS,
+  standard PS5 ELF cross-build, and formatting/repository hygiene.
+* PS5 console: **not performed**. The optional embedded Activity path
+  cross-builds but remains experimental; no console execution, video
+  output, controller behavior or shutdown result is claimed.
+
 ## [1.0.8] - 2026-12-13
 
 ### Added (runtime infrastructure and compatibility expansion)

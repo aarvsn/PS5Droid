@@ -19,7 +19,7 @@ PS5DROID_TEST(table_entries_valid) {
     CHECK_MSG(kSyscallTableSize >= 70, "table suspiciously small");
 }
 
-PS5DROID_TEST(matrix_counts_match_v1_0_8_release) {
+PS5DROID_TEST(matrix_counts_match_v1_0_9_release) {
     int emulated = 0, partial = 0, unsupported = 0;
     for (int i = 0; i < kSyscallTableSize; ++i) {
         switch (kSyscallTable[i].support) {
@@ -34,10 +34,10 @@ PS5DROID_TEST(matrix_counts_match_v1_0_8_release) {
             break;
         }
     }
-    CHECK_MSG(emulated == 87, "87 emulated syscalls in v1.0.8");
-    CHECK_MSG(partial == 14, "14 partial syscalls in v1.0.8");
-    CHECK_MSG(unsupported == 8, "8 unsupported syscalls in v1.0.8");
-    CHECK_MSG(kSyscallTableSize == 109, "109 tracked syscalls in v1.0.8");
+    CHECK_MSG(emulated == 87, "87 emulated syscalls in v1.0.9");
+    CHECK_MSG(partial == 14, "14 partial syscalls in v1.0.9");
+    CHECK_MSG(unsupported == 8, "8 unsupported syscalls in v1.0.9");
+    CHECK_MSG(kSyscallTableSize == 109, "109 tracked syscalls in v1.0.9");
 }
 
 PS5DROID_TEST(names_resolve) {

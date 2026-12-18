@@ -1,6 +1,6 @@
 # Development Guide
 
-Current release: **v1.0.8** (see `CHANGELOG.md` and `src/version.h`).
+Current release: **v1.0.9** (see `CHANGELOG.md` and `src/version.h`).
 
 ## 1. Repository layout
 
@@ -25,10 +25,11 @@ ctest --test-dir build --output-on-failure   # runs the unit suite
 ./build/ps5droid-host --version              # release version
 ```
 
-v1.0.8 adds focused suites for the Linux socket/signal ABI, the ELF
+v1.0.8 added focused suites for the Linux socket/signal ABI, the ELF
 dynamic loader, the Bionic runtime, the Android filesystem/APK layer,
-hardened Binder, and graphics/audio architecture. The full suite is
-currently **153 tests** (`./build/ps5droid_tests`).
+hardened Binder, and graphics/audio architecture. v1.0.9 adds the host
+Activity interpreter and macOS portability fixes. The full suite is
+currently **154 tests** (`./build/ps5droid_tests`).
 
 Sanitizer run (recommended before commits; caught real bugs in this
 repo):
@@ -93,7 +94,7 @@ Without `PS5DROID_BUILD_PS5=ON` and the toolchain file the PS5 target is
 skipped with a CMake status message; with the flag but no toolchain the
 configure step fails loudly (no silent fake builds).
 
-**Building the payload with the Vulkan driver (optional, unchanged in v1.0.8)**
+**Building the payload with the Vulkan driver (optional, unchanged in v1.0.9)**
 
 PS5Droid officially supports the homebrew Vulkan drivers of
 [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) (GPL-3.0-or-later;
@@ -147,7 +148,7 @@ console results as new evidence when you get them, and record them in
 * Every syscall added to `compat/linux_abi.h` must (a) carry a support
   class and honest note, (b) have a handler or return `-ENOSYS`, and
   (c) extend the tests (`test_compat_matrix.cpp` pins the matrix
-  counts; update the pinned numbers and `matrix_counts_match_v1_0_8_release`
+  counts; update the pinned numbers and `matrix_counts_match_v1_0_9_release`
   when you change the table).
 * PS5 firmware API usage must cite provenance in `sce_decls.h`.
 * clang-format config at `.clang-format` (LLVM-based, 4-space indent).
@@ -160,7 +161,8 @@ console results as new evidence when you get them, and record them in
    no stale build dirs).
 2. **host** — gcc and clang builds, unit tests via CTest, logs uploaded
    as artifacts.
-3. **ps5** — runs on every push and PR; installs the official ps5-payload-sdk release,
+3. **macos** — Apple Clang host build and unit tests on macOS.
+4. **ps5** — runs on every push and PR; installs the official ps5-payload-sdk release,
    cross-builds `ps5droid.elf`, and uploads it with an explicit "ELF payload, not a
    PKG" note. It never signs packages.
 

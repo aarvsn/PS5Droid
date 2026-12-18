@@ -1,4 +1,4 @@
-// PS5Droid - official Vulkan driver support tests (v1.0.8).
+// PS5Droid - official Vulkan driver support tests (v1.0.9).
 //
 // Pins the PS5_Vulkan integration: driver metadata, the honest
 // per-build classification, the runtime-manager probe, the status
@@ -21,9 +21,9 @@ using namespace ps5droid;
 using android::vulkan::DriverReport;
 using android::vulkan::DriverStatus;
 
-PS5DROID_TEST(version_is_1_0_8_release) {
-    CHECK_MSG(std::strcmp(ps5droid::kVersion, "1.0.8") == 0,
-              "src/version.h must pin the v1.0.8 release");
+PS5DROID_TEST(version_is_1_0_9_release) {
+    CHECK_MSG(std::strcmp(ps5droid::kVersion, "1.0.9") == 0,
+              "src/version.h must pin the v1.0.9 release");
 }
 
 PS5DROID_TEST(official_driver_metadata_is_pinned) {
@@ -95,7 +95,7 @@ PS5DROID_TEST(runtime_probe_covers_vulkan_driver_support) {
         }
     }
     CHECK_MSG(found, "probe() must run the vulkan_driver_support probe");
-    CHECK_MSG(report.results.size() == 9, "v1.0.8 runs nine capability probes");
+    CHECK_MSG(report.results.size() == 9, "v1.0.9 runs nine capability probes");
     CHECK_MSG(report.all_passed, "aggregate must still pass with the driver probe");
 
     const DriverReport& vulkan = manager.last_vulkan_report();
@@ -130,7 +130,7 @@ PS5DROID_TEST(start_attempt_blocker_split_is_honest) {
     bool has_compositor = false;
     for (const auto& b : attempt.blockers) {
         CHECK_MSG(b.component != "graphics_services",
-                  "v1.0.8 replaces graphics_services (driver side is no longer a blocker)");
+                  "v1.0.9 replaces graphics_services (driver side is no longer a blocker)");
         has_compositor |= b.component == "graphics_compositor";
         if (b.component == "graphics_compositor") {
             CHECK_MSG(b.reason.find("PS5_Vulkan") != std::string::npos,
