@@ -1,8 +1,20 @@
 # Roadmap
 
 This roadmap is a statement of intent, not a compatibility claim. The
-v1.0.8 release was developed and validated on host Linux only; no PS5
-hardware was used.
+v1.0.9 release was developed and validated on host Linux and macOS
+only; no PS5 hardware was used.
+
+## v1.0.9 — delivered (host-validated)
+
+* macOS host portability: pthreads and C++ synchronization on Apple
+  platforms, 16 KiB page rounding for unmap/remap, Darwin sockaddr
+  family/length handling, and a macOS CI job.
+* Host Activity interpreter: `ps5droid-host --run-apk` interprets one
+  DEX 035 Activity from a trusted APK, with repeated `--click` actions
+  and native AppKit controls through `--window` on macOS.
+* Optional console embedding: `PS5DROID_APK` embeds one trusted
+  Activity's manifest and DEX in the PS5 payload and adds a pad-driven
+  Run APK screen. Experimental; never executed on a console.
 
 ## v1.0.8 — delivered (host-validated)
 
@@ -20,7 +32,7 @@ hardware was used.
 * Graphics/audio: validation Vulkan device state, surface buffer queue,
   HWC/composition model, fences, audio format engine and null sink.
 
-## v1.0.9 candidates
+## Next candidates
 
 These items remain unimplemented or only partially implemented. None is
 promised for a specific date.
@@ -48,7 +60,7 @@ promised for a specific date.
    environment and is not emulated.
 8. **Console validation:** when hardware is available, run the existing
    PS5 cross-build and payload probes. This is deliberately outside the
-   v1.0.8 acceptance criteria.
+   v1.0.9 acceptance criteria.
 
 ## Acceptance rule
 
