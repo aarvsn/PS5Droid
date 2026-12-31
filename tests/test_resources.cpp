@@ -96,10 +96,10 @@ std::vector<uint8_t> resource_table() {
     put16(package, 0x0202);
     put16(package, 16);
     put32(package, 16 + 12);
-    package.push_back(1);   // type id
-    package.push_back(0);   // res0
-    put16(package, 0);      // res1
-    put32(package, 3);      // entry count
+    package.push_back(1); // type id
+    package.push_back(0); // res0
+    put16(package, 0);    // res1
+    put32(package, 3);    // entry count
     put32(package, 0);
     put32(package, 0);
     put32(package, 0);
@@ -108,7 +108,7 @@ std::vector<uint8_t> resource_table() {
     size_t type_at = package.size();
     put16(package, 0x0201);
     put16(package, 0x14 + 64);
-    put32(package, 0); // size patched later
+    put32(package, 0);    // size patched later
     package.push_back(1); // type id
     package.push_back(0); // flags
     put16(package, 0);
@@ -166,7 +166,7 @@ std::vector<uint8_t> binary_xml(const AxmlNode& root) {
         put16(body, 0x0102);
         put16(body, 16);
         put32(body, 36 + 20 * static_cast<uint32_t>(node.attributes.size()));
-        put32(body, 1); // line
+        put32(body, 1);           // line
         put32(body, 0xffffffffu); // comment
         put32(body, 0xffffffffu); // namespace
         put32(body, intern(node.name));
@@ -258,8 +258,7 @@ PS5DROID_TEST(resource_table_resolves_values) {
     std::string text;
     CHECK(table.resolve_string(0x7f010000, &text, &error));
     CHECK(text == "Hello");
-    CHECK_MSG(!table.resolve_string(0x7f010002, &text, &error),
-              "an int resource is not a string");
+    CHECK_MSG(!table.resolve_string(0x7f010002, &text, &error), "an int resource is not a string");
     CHECK_MSG(!table.resolve(0x7f020000, &value, &error), "unknown type must fail");
     CHECK_MSG(error.find("not present") != std::string::npos, error.c_str());
 }
@@ -298,11 +297,10 @@ PS5DROID_TEST(axml_tree_parses_manifest) {
     CHECK(package->text == "test.demo");
     auto activities = doc.find("activity");
     CHECK(activities.size() == 1);
-    CHECK_MSG(doc.has_intent_filter("android.intent.action.MAIN",
-                                    "android.intent.category.LAUNCHER"),
-              "the launcher intent filter must be detected");
-    CHECK(!doc.has_intent_filter("android.intent.action.VIEW",
-                                 "android.intent.category.LAUNCHER"));
+    CHECK_MSG(
+        doc.has_intent_filter("android.intent.action.MAIN", "android.intent.category.LAUNCHER"),
+        "the launcher intent filter must be detected");
+    CHECK(!doc.has_intent_filter("android.intent.action.VIEW", "android.intent.category.LAUNCHER"));
     CHECK(doc.elements[1].parent == 0);
     CHECK(doc.elements[1].children.size() == 1);
 }

@@ -39,34 +39,33 @@ struct Methods {
 Methods declare_framework(dextest::DexBuilder& builder) {
     Methods m;
     m.activity_init = builder.method("Landroid/app/Activity;", "<init>", "V", {});
-    m.activity_on_create = builder.method("Landroid/app/Activity;", "onCreate", "V",
-                                          {"Landroid/os/Bundle;"});
-    m.view_init = builder.method("Landroid/view/View;", "<init>", "V",
-                                 {"Landroid/content/Context;"});
-    m.text_init = builder.method("Landroid/widget/TextView;", "<init>", "V",
-                                 {"Landroid/content/Context;"});
-    m.button_init = builder.method("Landroid/widget/Button;", "<init>", "V",
-                                   {"Landroid/content/Context;"});
+    m.activity_on_create =
+        builder.method("Landroid/app/Activity;", "onCreate", "V", {"Landroid/os/Bundle;"});
+    m.view_init =
+        builder.method("Landroid/view/View;", "<init>", "V", {"Landroid/content/Context;"});
+    m.text_init =
+        builder.method("Landroid/widget/TextView;", "<init>", "V", {"Landroid/content/Context;"});
+    m.button_init =
+        builder.method("Landroid/widget/Button;", "<init>", "V", {"Landroid/content/Context;"});
     m.layout_init = builder.method("Landroid/widget/LinearLayout;", "<init>", "V",
                                    {"Landroid/content/Context;"});
-    m.set_text = builder.method("Landroid/widget/TextView;", "setText", "V",
-                                {"Ljava/lang/CharSequence;"});
-    m.add_view = builder.method("Landroid/widget/LinearLayout;", "addView", "V",
-                                {"Landroid/view/View;"});
+    m.set_text =
+        builder.method("Landroid/widget/TextView;", "setText", "V", {"Ljava/lang/CharSequence;"});
+    m.add_view =
+        builder.method("Landroid/widget/LinearLayout;", "addView", "V", {"Landroid/view/View;"});
     m.set_click_listener = builder.method("Landroid/view/View;", "setOnClickListener", "V",
                                           {"Landroid/view/View$OnClickListener;"});
-    m.set_content_view = builder.method("Landroid/app/Activity;", "setContentView", "V",
-                                        {"Landroid/view/View;"});
+    m.set_content_view =
+        builder.method("Landroid/app/Activity;", "setContentView", "V", {"Landroid/view/View;"});
     m.builder_init = builder.method("Ljava/lang/StringBuilder;", "<init>", "V", {});
     m.builder_append_string = builder.method("Ljava/lang/StringBuilder;", "append",
-                                             "Ljava/lang/StringBuilder;",
-                                             {"Ljava/lang/String;"});
-    m.builder_append_int = builder.method("Ljava/lang/StringBuilder;", "append",
-                                          "Ljava/lang/StringBuilder;", {"I"});
-    m.builder_to_string = builder.method("Ljava/lang/StringBuilder;", "toString",
-                                         "Ljava/lang/String;", {});
-    m.bundle_put_int = builder.method("Landroid/os/Bundle;", "putInt", "V",
-                                      {"Ljava/lang/String;", "I"});
+                                             "Ljava/lang/StringBuilder;", {"Ljava/lang/String;"});
+    m.builder_append_int =
+        builder.method("Ljava/lang/StringBuilder;", "append", "Ljava/lang/StringBuilder;", {"I"});
+    m.builder_to_string =
+        builder.method("Ljava/lang/StringBuilder;", "toString", "Ljava/lang/String;", {});
+    m.bundle_put_int =
+        builder.method("Landroid/os/Bundle;", "putInt", "V", {"Ljava/lang/String;", "I"});
     m.start_activity = builder.method("Landroid/app/Activity;", "startActivity", "V",
                                       {"Landroid/content/Intent;"});
     m.intent_init = builder.method("Landroid/content/Intent;", "<init>", "V", {});
@@ -82,8 +81,7 @@ std::vector<uint8_t> build_activity(const std::string& owner, bool with_start_ac
     auto init = builder.method(activity, "<init>", "V", {});
     auto on_create = builder.method(activity, "onCreate", "V", {"Landroid/os/Bundle;"});
     auto on_click = builder.method(activity, "onClick", "V", {"Landroid/view/View;"});
-    auto on_save = builder.method(activity, "onSaveInstanceState", "V",
-                                  {"Landroid/os/Bundle;"});
+    auto on_save = builder.method(activity, "onSaveInstanceState", "V", {"Landroid/os/Bundle;"});
     auto on_start = builder.method(activity, "onStart", "V", {});
     auto on_resume = builder.method(activity, "onResume", "V", {});
     auto on_pause = builder.method(activity, "onPause", "V", {});
@@ -161,16 +159,16 @@ PS5DROID_TEST(activity_lifecycle_and_click_dispatch) {
     std::vector<unsigned> answers = {1, 0};
     size_t next = 0;
     size_t presented_widgets = 0;
-    ActivityResult result = interpret_activity(
-        dex, "test.app.MainActivity", [&](const ActivityResult& presented) {
+    ActivityResult result =
+        interpret_activity(dex, "test.app.MainActivity", [&](const ActivityResult& presented) {
             presented_widgets = presented.widgets.size();
             return next < answers.size() ? answers[next++] : 0u;
         });
     CHECK_MSG(result.error.empty(), result.error.c_str());
     CHECK_MSG(presented_widgets == 2, "the presented layout must have two widgets");
-    const std::vector<std::string> expected = {"<init>",       "onCreate", "onStart",
-                                               "onResume",     "onClick",  "onSaveInstanceState",
-                                               "onPause",      "onStop",   "onDestroy"};
+    const std::vector<std::string> expected = {"<init>",   "onCreate", "onStart",
+                                               "onResume", "onClick",  "onSaveInstanceState",
+                                               "onPause",  "onStop",   "onDestroy"};
     CHECK_MSG(result.trace == expected, "lifecycle order must match the framework contract");
     bool clicked = false;
     for (const auto& line : result.trace)
@@ -189,9 +187,8 @@ PS5DROID_TEST(activity_lifecycle_and_click_dispatch) {
 
 PS5DROID_TEST(activity_presents_without_interaction) {
     auto dex = build_activity("test/app/Quiet", false);
-    ActivityResult result = interpret_activity(dex, "test.app.Quiet", [](const ActivityResult&) {
-        return 0u;
-    });
+    ActivityResult result =
+        interpret_activity(dex, "test.app.Quiet", [](const ActivityResult&) { return 0u; });
     CHECK_MSG(result.error.empty(), result.error.c_str());
     CHECK(result.widgets.size() == 2);
     CHECK(result.widgets[1].action == 1);
@@ -203,19 +200,16 @@ PS5DROID_TEST(activity_presents_without_interaction) {
 
 PS5DROID_TEST(activity_unsupported_framework_call_is_reported) {
     auto dex = build_activity("test/app/Launcher", true);
-    ActivityResult result = interpret_activity(dex, "test.app.Launcher", [](const ActivityResult&) {
-        return 0u;
-    });
+    ActivityResult result =
+        interpret_activity(dex, "test.app.Launcher", [](const ActivityResult&) { return 0u; });
     CHECK_MSG(!result.error.empty(), "startActivity must fail");
     CHECK_MSG(result.error.find("not supported") != std::string::npos, result.error.c_str());
 }
 
 PS5DROID_TEST(activity_missing_class_is_reported) {
     auto dex = build_activity("test/app/Real", false);
-    ActivityResult result = interpret_activity(dex, "test.app.Missing", [](const ActivityResult&) {
-        return 0u;
-    });
+    ActivityResult result =
+        interpret_activity(dex, "test.app.Missing", [](const ActivityResult&) { return 0u; });
     CHECK_MSG(!result.error.empty(), "a missing Activity must be reported");
-    CHECK_MSG(result.error.find("not in the DEX files") != std::string::npos,
-              result.error.c_str());
+    CHECK_MSG(result.error.find("not in the DEX files") != std::string::npos, result.error.c_str());
 }

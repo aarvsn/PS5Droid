@@ -93,11 +93,10 @@ class DexBuilder {
         void invoke_virtual(const std::vector<int>& registers, MethodRef method);
         void invoke_direct(const std::vector<int>& registers, MethodRef method);
         void invoke_super(const std::vector<int>& registers, MethodRef method);
-        void packed_switch(int reg, int32_t first_key,
-                           const std::vector<std::string>& targets);
+        void packed_switch(int reg, int32_t first_key, const std::vector<std::string>& targets);
         void fill_array_data(int array_reg, const std::vector<int32_t>& values);
-        void try_catch(const std::string& start, const std::string& end,
-                       const std::string& type, const std::string& handler);
+        void try_catch(const std::string& start, const std::string& end, const std::string& type,
+                       const std::string& handler);
         void try_catch_all(const std::string& start, const std::string& end,
                            const std::string& handler);
         // Raw escape hatch for tests of unsupported opcodes and malformed code.

@@ -21,9 +21,9 @@ namespace android {
 
 struct AxmlAttribute {
     std::string name;
-    uint8_t type = 0;   // Res_value dataType
-    uint32_t data = 0;  // Res_value data
-    std::string text;   // raw string value when present
+    uint8_t type = 0;  // Res_value dataType
+    uint32_t data = 0; // Res_value data
+    std::string text;  // raw string value when present
 
     bool is_reference() const { return type == 0x01; }
     bool is_string() const { return type == 0x03; }

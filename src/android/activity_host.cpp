@@ -113,8 +113,7 @@ ManifestSelection select_activity(const AxmlDocument& manifest) {
                     continue;
                 if (entry.name == "action" && value->text == "android.intent.action.MAIN")
                     main_action = true;
-                if (entry.name == "category" &&
-                    value->text == "android.intent.category.LAUNCHER")
+                if (entry.name == "category" && value->text == "android.intent.category.LAUNCHER")
                     launcher_category = true;
             }
             launcher |= main_action && launcher_category;
@@ -159,8 +158,8 @@ bool call_lifecycle(dex::Vm& vm, const std::string& owner, const std::string& na
 }
 
 ActivityResult run_interpreted(dex::ClassPool& pool, const std::string& class_name,
-                               const std::string& package_name,
-                               const FrameworkResources* resources, const ActivityInput& input) {
+                               const std::string& package_name, const FrameworkResources* resources,
+                               const ActivityInput& input) {
     const std::string owner = descriptor_of(class_name);
     if (pool.find_class(owner) == nullptr)
         return error_result("Activity class " + owner + " is not in the DEX files");

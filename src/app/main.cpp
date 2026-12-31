@@ -237,9 +237,8 @@ int inspect_dex_file(const char* path) {
                 }
                 printf("    %s%s%s%s (%u registers, %u ins, %u code units)\n",
                        method.is_static ? "static " : "", method.name.c_str(),
-                       method.signature.c_str(),
-                       method.code_offset == 0 ? " [no code]" : "", method.registers, method.ins,
-                       method.insns_units);
+                       method.signature.c_str(), method.code_offset == 0 ? " [no code]" : "",
+                       method.registers, method.ins, method.insns_units);
             }
         }
     }

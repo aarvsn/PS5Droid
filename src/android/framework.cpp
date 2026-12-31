@@ -331,8 +331,8 @@ dex::ObjectRef AndroidFramework::create_intent(dex::HostApi& api) {
     return ref;
 }
 
-dex::ObjectRef AndroidFramework::create_bundle(
-    dex::HostApi& api, const std::map<std::string, std::string>& state) {
+dex::ObjectRef AndroidFramework::create_bundle(dex::HostApi& api,
+                                               const std::map<std::string, std::string>& state) {
     dex::ObjectRef ref = api.new_object(kBundle);
     auto& values = bundles_[ref];
     for (const auto& entry : state)
@@ -355,7 +355,6 @@ void AndroidFramework::capture_saved_state(dex::ObjectRef bundle) {
             saved_state_[entry.first] = "null";
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // Framework static fields
@@ -496,17 +495,18 @@ bool AndroidFramework::call(dex::HostApi& api, const std::string& owner, const s
 
     // ---- statics -----------------------------------------------------------
     if (receiver.type != ValueType::kObject) {
-        if (owner == "Landroid/util/Log;" &&
-            (is("d", "(Ljava/lang/String;Ljava/lang/String;)I") ||
-             is("i", "(Ljava/lang/String;Ljava/lang/String;)I") ||
-             is("w", "(Ljava/lang/String;Ljava/lang/String;)I") ||
-             is("e", "(Ljava/lang/String;Ljava/lang/String;)I") ||
-             is("v", "(Ljava/lang/String;Ljava/lang/String;)I"))) {
+        if (owner == "Landroid/util/Log;" && (is("d", "(Ljava/lang/String;Ljava/lang/String;)I") ||
+                                              is("i", "(Ljava/lang/String;Ljava/lang/String;)I") ||
+                                              is("w", "(Ljava/lang/String;Ljava/lang/String;)I") ||
+                                              is("e", "(Ljava/lang/String;Ljava/lang/String;)I") ||
+                                              is("v", "(Ljava/lang/String;Ljava/lang/String;)I"))) {
             std::string tag, message;
             if (!arg_string(0, &tag) || !arg_string(1, &message))
                 return fail("Log." + name + " expects two strings");
-            std::string line =
-                (name == "e" ? "E/" : name == "w" ? "W/" : "I/") + tag + ": " + message;
+            std::string line = (name == "e"   ? "E/"
+                                : name == "w" ? "W/"
+                                              : "I/") +
+                               tag + ": " + message;
             log_.push_back(line);
             return ret_int(static_cast<int32_t>(line.size()));
         }
@@ -727,9 +727,8 @@ bool AndroidFramework::call(dex::HostApi& api, const std::string& owner, const s
             std::string suffix;
             if (!arg_string(0, &suffix))
                 return fail("String.endsWith expects a string");
-            return ret_int(text.size() >= suffix.size() &&
-                                   text.compare(text.size() - suffix.size(), suffix.size(),
-                                                suffix) == 0
+            return ret_int(text.size() >= suffix.size() && text.compare(text.size() - suffix.size(),
+                                                                        suffix.size(), suffix) == 0
                                ? 1
                                : 0);
         }
@@ -798,7 +797,6 @@ bool AndroidFramework::call(dex::HostApi& api, const std::string& owner, const s
         return fail("unsupported StringBuilder call " + name + signature);
     }
 
-
     // ---- android.view.View and subclasses ---------------------------------
     if (api.object_is(self, kView)) {
         int index = view();
@@ -866,8 +864,7 @@ bool AndroidFramework::call(dex::HostApi& api, const std::string& owner, const s
             Value view_value = Value::of_object(self);
             std::string nested_error;
             if (!api.invoke_method(Value::of_object(node.listener), "onClick",
-                                   "(Landroid/view/View;)V", {view_value}, nullptr,
-                                   &nested_error))
+                                   "(Landroid/view/View;)V", {view_value}, nullptr, &nested_error))
                 return fail("onClick failed: " + nested_error);
             return ret_int(1);
         }
@@ -923,8 +920,7 @@ bool AndroidFramework::call(dex::HostApi& api, const std::string& owner, const s
             if (is("length", "()I"))
                 return ret_int(static_cast<int32_t>(node.text.size()));
             if (is("setTextSize", "(F)V") || is("setTextColor", "(I)V") ||
-                is("setGravity", "(I)V") ||
-                is("setTypeface", "(Landroid/graphics/Typeface;)V") ||
+                is("setGravity", "(I)V") || is("setTypeface", "(Landroid/graphics/Typeface;)V") ||
                 is("setHint", "(Ljava/lang/CharSequence;)V"))
                 return fail(name + " is not modelled by the framebuffer presenter");
         }
@@ -1314,4 +1310,3 @@ bool AndroidFramework::call(dex::HostApi& api, const std::string& owner, const s
 
 } // namespace android
 } // namespace ps5droid
-

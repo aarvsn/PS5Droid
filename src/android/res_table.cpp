@@ -142,8 +142,7 @@ std::vector<int> AxmlDocument::find(const std::string& name) const {
     return result;
 }
 
-bool AxmlDocument::has_intent_filter(const std::string& action,
-                                     const std::string& category) const {
+bool AxmlDocument::has_intent_filter(const std::string& action, const std::string& category) const {
     bool found_action = false;
     bool found_category = false;
     for (const auto& element : elements) {
@@ -324,8 +323,8 @@ bool ResourceTable::parse(std::vector<uint8_t> bytes, std::string* error) {
         // the type chunks start after the header, not after the chunk.
         uint32_t package_header = rd16(bytes_.data() + offset + 2);
         size_t type_offset = offset + type_strings;
-        if (type_strings != 0 && !parse_string_pool(type_offset, offset + chunk,
-                                                   &package.type_names, nullptr)) {
+        if (type_strings != 0 &&
+            !parse_string_pool(type_offset, offset + chunk, &package.type_names, nullptr)) {
             if (error)
                 *error = "invalid resource type string pool";
             return false;

@@ -28,38 +28,212 @@ uint32_t adler32(const uint8_t* data, size_t size) {
 
 uint32_t width_of(uint8_t op) {
     switch (op) {
-    case 0x01: case 0x04: case 0x07: case 0x0a: case 0x0b: case 0x0c: case 0x0d:
-    case 0x0e: case 0x0f: case 0x10: case 0x11: case 0x12: case 0x21: case 0x27:
-    case 0x28: case 0x81: case 0x84:
+    case 0x01:
+    case 0x04:
+    case 0x07:
+    case 0x0a:
+    case 0x0b:
+    case 0x0c:
+    case 0x0d:
+    case 0x0e:
+    case 0x0f:
+    case 0x10:
+    case 0x11:
+    case 0x12:
+    case 0x21:
+    case 0x27:
+    case 0x28:
+    case 0x81:
+    case 0x84:
         return 1;
-    case 0x02: case 0x05: case 0x08: case 0x13: case 0x16: case 0x1a: case 0x1c:
-    case 0x1f: case 0x20: case 0x22: case 0x23: case 0x29: case 0x2d:
-    case 0x2e: case 0x2f: case 0x30: case 0x31: case 0x32: case 0x33: case 0x34:
-    case 0x35: case 0x36: case 0x37: case 0x38: case 0x39: case 0x3a: case 0x3b:
-    case 0x3c: case 0x3d: case 0x44: case 0x45: case 0x46: case 0x47: case 0x48:
-    case 0x49: case 0x4a: case 0x4b: case 0x4c: case 0x4d: case 0x4e: case 0x4f:
-    case 0x50: case 0x51: case 0x52: case 0x53: case 0x54: case 0x55: case 0x56:
-    case 0x57: case 0x58: case 0x59: case 0x5a: case 0x5b: case 0x5c: case 0x5d:
-    case 0x5e: case 0x5f: case 0x60: case 0x61: case 0x62: case 0x63: case 0x64:
-    case 0x65: case 0x66: case 0x67: case 0x68: case 0x69: case 0x6a: case 0x6b:
-    case 0x6c: case 0x6d: case 0x90: case 0x91: case 0x92: case 0x93: case 0x94:
-    case 0x95: case 0x96: case 0x97: case 0x98: case 0x99: case 0x9a: case 0x9b:
-    case 0x9c: case 0x9d: case 0x9e: case 0x9f: case 0xa0: case 0xa1: case 0xa2:
-    case 0xa3: case 0xa4: case 0xa5: case 0xa6: case 0xa7: case 0xa8: case 0xa9:
-    case 0xaa: case 0xab: case 0xac: case 0xad: case 0xae: case 0xaf: case 0xb0:
-    case 0xb1: case 0xb2: case 0xb3: case 0xb4: case 0xb5: case 0xb6: case 0xb7:
-    case 0xb8: case 0xb9: case 0xba: case 0xbb: case 0xbc: case 0xbd: case 0xbe:
-    case 0xbf: case 0xc0: case 0xc1: case 0xc2: case 0xc3: case 0xc4: case 0xc5:
-    case 0xc6: case 0xc7: case 0xc8: case 0xc9: case 0xca: case 0xcb: case 0xcc:
-    case 0xcd: case 0xce: case 0xcf: case 0xd0: case 0xd1: case 0xd2: case 0xd3:
-    case 0xd4: case 0xd5: case 0xd6: case 0xd7: case 0xd8: case 0xd9: case 0xda:
-    case 0xdb: case 0xdc: case 0xdd: case 0xde: case 0xdf: case 0xe0: case 0xe1:
-    case 0xe2: case 0x7b: case 0x7c: case 0x7d: case 0x7e: case 0x7f: case 0x80:
-    case 0x82: case 0x83: case 0x85: case 0x86: case 0x87: case 0x88: case 0x89:
-    case 0x8a: case 0x8b: case 0x8c: case 0x8d: case 0x8e: case 0x8f:
+    case 0x02:
+    case 0x05:
+    case 0x08:
+    case 0x13:
+    case 0x16:
+    case 0x1a:
+    case 0x1c:
+    case 0x1f:
+    case 0x20:
+    case 0x22:
+    case 0x23:
+    case 0x29:
+    case 0x2d:
+    case 0x2e:
+    case 0x2f:
+    case 0x30:
+    case 0x31:
+    case 0x32:
+    case 0x33:
+    case 0x34:
+    case 0x35:
+    case 0x36:
+    case 0x37:
+    case 0x38:
+    case 0x39:
+    case 0x3a:
+    case 0x3b:
+    case 0x3c:
+    case 0x3d:
+    case 0x44:
+    case 0x45:
+    case 0x46:
+    case 0x47:
+    case 0x48:
+    case 0x49:
+    case 0x4a:
+    case 0x4b:
+    case 0x4c:
+    case 0x4d:
+    case 0x4e:
+    case 0x4f:
+    case 0x50:
+    case 0x51:
+    case 0x52:
+    case 0x53:
+    case 0x54:
+    case 0x55:
+    case 0x56:
+    case 0x57:
+    case 0x58:
+    case 0x59:
+    case 0x5a:
+    case 0x5b:
+    case 0x5c:
+    case 0x5d:
+    case 0x5e:
+    case 0x5f:
+    case 0x60:
+    case 0x61:
+    case 0x62:
+    case 0x63:
+    case 0x64:
+    case 0x65:
+    case 0x66:
+    case 0x67:
+    case 0x68:
+    case 0x69:
+    case 0x6a:
+    case 0x6b:
+    case 0x6c:
+    case 0x6d:
+    case 0x90:
+    case 0x91:
+    case 0x92:
+    case 0x93:
+    case 0x94:
+    case 0x95:
+    case 0x96:
+    case 0x97:
+    case 0x98:
+    case 0x99:
+    case 0x9a:
+    case 0x9b:
+    case 0x9c:
+    case 0x9d:
+    case 0x9e:
+    case 0x9f:
+    case 0xa0:
+    case 0xa1:
+    case 0xa2:
+    case 0xa3:
+    case 0xa4:
+    case 0xa5:
+    case 0xa6:
+    case 0xa7:
+    case 0xa8:
+    case 0xa9:
+    case 0xaa:
+    case 0xab:
+    case 0xac:
+    case 0xad:
+    case 0xae:
+    case 0xaf:
+    case 0xb0:
+    case 0xb1:
+    case 0xb2:
+    case 0xb3:
+    case 0xb4:
+    case 0xb5:
+    case 0xb6:
+    case 0xb7:
+    case 0xb8:
+    case 0xb9:
+    case 0xba:
+    case 0xbb:
+    case 0xbc:
+    case 0xbd:
+    case 0xbe:
+    case 0xbf:
+    case 0xc0:
+    case 0xc1:
+    case 0xc2:
+    case 0xc3:
+    case 0xc4:
+    case 0xc5:
+    case 0xc6:
+    case 0xc7:
+    case 0xc8:
+    case 0xc9:
+    case 0xca:
+    case 0xcb:
+    case 0xcc:
+    case 0xcd:
+    case 0xce:
+    case 0xcf:
+    case 0xd0:
+    case 0xd1:
+    case 0xd2:
+    case 0xd3:
+    case 0xd4:
+    case 0xd5:
+    case 0xd6:
+    case 0xd7:
+    case 0xd8:
+    case 0xd9:
+    case 0xda:
+    case 0xdb:
+    case 0xdc:
+    case 0xdd:
+    case 0xde:
+    case 0xdf:
+    case 0xe0:
+    case 0xe1:
+    case 0xe2:
+    case 0x7b:
+    case 0x7c:
+    case 0x7d:
+    case 0x7e:
+    case 0x7f:
+    case 0x80:
+    case 0x82:
+    case 0x83:
+    case 0x85:
+    case 0x86:
+    case 0x87:
+    case 0x88:
+    case 0x89:
+    case 0x8a:
+    case 0x8b:
+    case 0x8c:
+    case 0x8d:
+    case 0x8e:
+    case 0x8f:
         return 2;
-    case 0x03: case 0x06: case 0x09: case 0x14: case 0x17: case 0x1b: case 0x26:
-    case 0x2a: case 0x2b: case 0x2c: case 0x6e: case 0x6f: case 0x70: case 0x71:
+    case 0x03:
+    case 0x06:
+    case 0x09:
+    case 0x14:
+    case 0x17:
+    case 0x1b:
+    case 0x26:
+    case 0x2a:
+    case 0x2b:
+    case 0x2c:
+    case 0x6e:
+    case 0x6f:
+    case 0x70:
+    case 0x71:
     case 0x72:
         return 3;
     case 0x18:
@@ -86,8 +260,8 @@ void put_string_data(std::vector<uint8_t>& out, const std::string& text) {
             cp = ((c & 0x0f) << 12) | ((text[i + 1] & 0x3f) << 6) | (text[i + 2] & 0x3f);
             length = 3;
         } else if ((c & 0xf8) == 0xf0 && i + 3 < text.size()) {
-            cp = ((c & 0x07) << 18) | ((text[i + 1] & 0x3f) << 12) |
-                 ((text[i + 2] & 0x3f) << 6) | (text[i + 3] & 0x3f);
+            cp = ((c & 0x07) << 18) | ((text[i + 1] & 0x3f) << 12) | ((text[i + 2] & 0x3f) << 6) |
+                 (text[i + 3] & 0x3f);
             length = 4;
         } else {
             cp = '?';
@@ -129,9 +303,18 @@ std::vector<uint8_t> DexBuilder::build() {
                 return;
             for (const auto& insn : code->insns()) {
                 switch (insn.op) {
-                case 0x1a: str(insn.text); break;
-                case 0x1c: case 0x1f: case 0x20: case 0x22: case 0x23: type(insn.text); break;
-                default: break;
+                case 0x1a:
+                    str(insn.text);
+                    break;
+                case 0x1c:
+                case 0x1f:
+                case 0x20:
+                case 0x22:
+                case 0x23:
+                    type(insn.text);
+                    break;
+                default:
+                    break;
                 }
             }
             for (const auto& entry : code->tries())
@@ -154,9 +337,8 @@ std::vector<uint8_t> DexBuilder::build() {
     // --- sort and remap every id table -------------------------------------
     std::vector<size_t> string_order(string_count);
     std::iota(string_order.begin(), string_order.end(), 0);
-    std::sort(string_order.begin(), string_order.end(), [&](size_t a, size_t b) {
-        return strings_[a] < strings_[b];
-    });
+    std::sort(string_order.begin(), string_order.end(),
+              [&](size_t a, size_t b) { return strings_[a] < strings_[b]; });
     std::vector<uint32_t> string_remap(string_count);
     for (size_t i = 0; i < string_order.size(); ++i)
         string_remap[string_order[i]] = static_cast<uint32_t>(i);
@@ -317,17 +499,32 @@ std::vector<uint8_t> DexBuilder::build() {
                                             static_cast<int32_t>(at));
             };
             switch (insn.op) {
-            case 0x01: push(static_cast<uint16_t>(0x01 | (insn.a << 8) | (insn.b << 12))); break;
-            case 0x07: push(static_cast<uint16_t>(0x07 | (insn.a << 8) | (insn.b << 12))); break;
-            case 0x0a: push(static_cast<uint16_t>(0x0a | (insn.a << 8))); break;
-            case 0x0c: push(static_cast<uint16_t>(0x0c | (insn.a << 8))); break;
-            case 0x0d: push(static_cast<uint16_t>(0x0d | (insn.a << 8))); break;
-            case 0x0e: push(0x000e); break;
-            case 0x0f: push(static_cast<uint16_t>(0x0f | (insn.a << 8))); break;
-            case 0x11: push(static_cast<uint16_t>(0x11 | (insn.a << 8))); break;
+            case 0x01:
+                push(static_cast<uint16_t>(0x01 | (insn.a << 8) | (insn.b << 12)));
+                break;
+            case 0x07:
+                push(static_cast<uint16_t>(0x07 | (insn.a << 8) | (insn.b << 12)));
+                break;
+            case 0x0a:
+                push(static_cast<uint16_t>(0x0a | (insn.a << 8)));
+                break;
+            case 0x0c:
+                push(static_cast<uint16_t>(0x0c | (insn.a << 8)));
+                break;
+            case 0x0d:
+                push(static_cast<uint16_t>(0x0d | (insn.a << 8)));
+                break;
+            case 0x0e:
+                push(0x000e);
+                break;
+            case 0x0f:
+                push(static_cast<uint16_t>(0x0f | (insn.a << 8)));
+                break;
+            case 0x11:
+                push(static_cast<uint16_t>(0x11 | (insn.a << 8)));
+                break;
             case 0x12:
-                push(static_cast<uint16_t>(0x12 | (insn.a << 8) |
-                                           ((insn.literal & 0xf) << 12)));
+                push(static_cast<uint16_t>(0x12 | (insn.a << 8) | ((insn.literal & 0xf) << 12)));
                 break;
             case 0x13:
                 push(static_cast<uint16_t>(0x13 | (insn.a << 8)));
@@ -341,8 +538,7 @@ std::vector<uint8_t> DexBuilder::build() {
             case 0x18:
                 push(static_cast<uint16_t>(0x18 | (insn.a << 8)));
                 for (int w = 0; w < 4; ++w)
-                    push(static_cast<uint16_t>((static_cast<uint64_t>(insn.literal64) >>
-                                                (16 * w)) &
+                    push(static_cast<uint16_t>((static_cast<uint64_t>(insn.literal64) >> (16 * w)) &
                                                0xffff));
                 break;
             case 0x1a:
@@ -372,7 +568,9 @@ std::vector<uint8_t> DexBuilder::build() {
                 push(static_cast<uint16_t>(0x23 | ((insn.a & 0xf) << 8) | (insn.b << 12)));
                 push(static_cast<uint16_t>(type_remap[static_cast<size_t>(type(insn.text))]));
                 break;
-            case 0x27: push(static_cast<uint16_t>(0x27 | (insn.a << 8))); break;
+            case 0x27:
+                push(static_cast<uint16_t>(0x27 | (insn.a << 8)));
+                break;
             case 0x28: {
                 int16_t delta = delta16(insn.text);
                 if (delta < -128 || delta > 127)
@@ -388,40 +586,91 @@ std::vector<uint8_t> DexBuilder::build() {
                 push(static_cast<uint16_t>(insn.op | (insn.a << 8)));
                 push(static_cast<uint16_t>(insn.b | (insn.c << 8)));
                 break;
-            case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x37:
+            case 0x32:
+            case 0x33:
+            case 0x34:
+            case 0x35:
+            case 0x36:
+            case 0x37:
                 push(static_cast<uint16_t>(insn.op | ((insn.a & 0xf) << 8) | (insn.b << 12)));
                 push(static_cast<uint16_t>(delta16(insn.text)));
                 break;
-            case 0x38: case 0x39: case 0x3a: case 0x3b: case 0x3c: case 0x3d:
+            case 0x38:
+            case 0x39:
+            case 0x3a:
+            case 0x3b:
+            case 0x3c:
+            case 0x3d:
                 push(static_cast<uint16_t>(insn.op | (insn.a << 8)));
                 push(static_cast<uint16_t>(delta16(insn.text)));
                 break;
-            case 0x52: case 0x59:
+            case 0x52:
+            case 0x59:
                 push(static_cast<uint16_t>(insn.op | ((insn.a & 0xf) << 8) | (insn.b << 12)));
                 push(static_cast<uint16_t>(field_remap[static_cast<size_t>(insn.ref)]));
                 break;
-            case 0x60: case 0x67:
+            case 0x60:
+            case 0x67:
                 push(static_cast<uint16_t>(insn.op | (insn.a << 8)));
                 push(static_cast<uint16_t>(field_remap[static_cast<size_t>(insn.ref)]));
                 break;
-            case 0x90: case 0x91: case 0x92: case 0x93: case 0x94: case 0x95:
-            case 0x96: case 0x97: case 0x98: case 0x99: case 0x9a: case 0x9b:
-            case 0x9c: case 0x9d: case 0x9e: case 0x9f: case 0xa0: case 0xa1:
-            case 0xa2: case 0xa3: case 0xa4: case 0xa5: case 0xa6: case 0xa7:
-            case 0xa8: case 0xa9: case 0xaa: case 0xab: case 0xac: case 0xad:
-            case 0xae: case 0xaf:
+            case 0x90:
+            case 0x91:
+            case 0x92:
+            case 0x93:
+            case 0x94:
+            case 0x95:
+            case 0x96:
+            case 0x97:
+            case 0x98:
+            case 0x99:
+            case 0x9a:
+            case 0x9b:
+            case 0x9c:
+            case 0x9d:
+            case 0x9e:
+            case 0x9f:
+            case 0xa0:
+            case 0xa1:
+            case 0xa2:
+            case 0xa3:
+            case 0xa4:
+            case 0xa5:
+            case 0xa6:
+            case 0xa7:
+            case 0xa8:
+            case 0xa9:
+            case 0xaa:
+            case 0xab:
+            case 0xac:
+            case 0xad:
+            case 0xae:
+            case 0xaf:
                 push(static_cast<uint16_t>(insn.op | (insn.a << 8)));
                 push(static_cast<uint16_t>(insn.b | (insn.c << 8)));
                 break;
-            case 0xd8: case 0xd9: case 0xda: case 0xdb: case 0xdc: case 0xdd:
-            case 0xde: case 0xdf: case 0xe0: case 0xe1: case 0xe2:
+            case 0xd8:
+            case 0xd9:
+            case 0xda:
+            case 0xdb:
+            case 0xdc:
+            case 0xdd:
+            case 0xde:
+            case 0xdf:
+            case 0xe0:
+            case 0xe1:
+            case 0xe2:
                 push(static_cast<uint16_t>(insn.op | (insn.a << 8)));
                 push(static_cast<uint16_t>(insn.b | ((insn.literal & 0xff) << 8)));
                 break;
-            case 0x81: case 0x84:
+            case 0x81:
+            case 0x84:
                 push(static_cast<uint16_t>(insn.op | ((insn.a & 0xf) << 8) | (insn.b << 12)));
                 break;
-            case 0x6e: case 0x6f: case 0x70: case 0x71: {
+            case 0x6e:
+            case 0x6f:
+            case 0x70:
+            case 0x71: {
                 if (insn.regs.size() > 5)
                     throw std::runtime_error("dex builder: invoke register list too long");
                 uint16_t count = static_cast<uint16_t>(insn.regs.size());
@@ -436,8 +685,8 @@ std::vector<uint8_t> DexBuilder::build() {
             case 0x2b:
             case 0x26: {
                 push(static_cast<uint16_t>(insn.op | (insn.a << 8)));
-                int32_t offset = static_cast<int32_t>(payload_positions[i]) -
-                                 static_cast<int32_t>(positions[i]);
+                int32_t offset =
+                    static_cast<int32_t>(payload_positions[i]) - static_cast<int32_t>(positions[i]);
                 push(static_cast<uint16_t>(offset & 0xffff));
                 push(static_cast<uint16_t>((static_cast<uint32_t>(offset) >> 16) & 0xffff));
                 break;
@@ -456,17 +705,17 @@ std::vector<uint8_t> DexBuilder::build() {
                 words.push_back(0x0100);
                 words.push_back(static_cast<uint16_t>(insn.labels.size()));
                 words.push_back(static_cast<uint16_t>(insn.literal & 0xffff));
-                words.push_back(static_cast<uint16_t>(
-                    (static_cast<uint32_t>(insn.literal) >> 16) & 0xffff));
+                words.push_back(
+                    static_cast<uint16_t>((static_cast<uint32_t>(insn.literal) >> 16) & 0xffff));
                 for (const auto& target : insn.labels) {
                     auto it = labels.find(target);
                     if (it == labels.end())
                         throw std::runtime_error("dex builder: unknown switch label");
-                    int32_t delta = static_cast<int32_t>(it->second) -
-                                    static_cast<int32_t>(positions[i]);
+                    int32_t delta =
+                        static_cast<int32_t>(it->second) - static_cast<int32_t>(positions[i]);
                     words.push_back(static_cast<uint16_t>(delta & 0xffff));
-                    words.push_back(static_cast<uint16_t>(
-                        (static_cast<uint32_t>(delta) >> 16) & 0xffff));
+                    words.push_back(
+                        static_cast<uint16_t>((static_cast<uint32_t>(delta) >> 16) & 0xffff));
                 }
             } else {
                 words.push_back(0x0300);
@@ -475,13 +724,15 @@ std::vector<uint8_t> DexBuilder::build() {
                 words.push_back(static_cast<uint16_t>((insn.data.size() >> 16) & 0xffff));
                 for (int32_t value : insn.data) {
                     words.push_back(static_cast<uint16_t>(static_cast<uint32_t>(value) & 0xffff));
-                    words.push_back(static_cast<uint16_t>(
-                        (static_cast<uint32_t>(value) >> 16) & 0xffff));
+                    words.push_back(
+                        static_cast<uint16_t>((static_cast<uint32_t>(value) >> 16) & 0xffff));
                 }
             }
         }
         if (static_cast<uint32_t>(words.size()) != units)
-            throw std::runtime_error("dex builder: code size mismatch for method " + std::to_string(m) + " (" + std::to_string(words.size()) + " emitted vs " + std::to_string(units) + " planned)");
+            throw std::runtime_error("dex builder: code size mismatch for method " +
+                                     std::to_string(m) + " (" + std::to_string(words.size()) +
+                                     " emitted vs " + std::to_string(units) + " planned)");
 
         // Try items and their handler lists.
         std::vector<uint32_t> try_start;
@@ -521,8 +772,8 @@ std::vector<uint8_t> DexBuilder::build() {
             put16(item, w);
         if ((units & 1) && !try_start.empty())
             put16(item, 0);
-        uint32_t handler_base = static_cast<uint32_t>(item.size()) +
-                                static_cast<uint32_t>(try_start.size() * 8);
+        uint32_t handler_base =
+            static_cast<uint32_t>(item.size()) + static_cast<uint32_t>(try_start.size() * 8);
         std::vector<uint8_t> handler_blob;
         std::vector<uint32_t> handler_offsets;
         for (size_t t = 0; t < try_start.size(); ++t) {
@@ -600,27 +851,28 @@ std::vector<uint8_t> DexBuilder::build() {
                 uleb(data, entry.second);
                 previous = entry.first;
             }
-            auto emit_methods = [&](const std::vector<std::pair<uint32_t, const MethodSpec*>>& list) {
-                uint32_t last = 0;
-                for (const auto& entry : list) {
-                    uleb(data, entry.first - last);
-                    uleb(data, entry.second->access);
-                    uint32_t code = 0;
-                    if (entry.second->code != nullptr) {
-                        size_t logical = 0;
-                        for (size_t i = 0; i < methods_.size(); ++i) {
-                            // method_remap is a permutation: find the logical id.
-                            if (method_remap[i] == entry.first) {
-                                logical = i;
-                                break;
+            auto emit_methods =
+                [&](const std::vector<std::pair<uint32_t, const MethodSpec*>>& list) {
+                    uint32_t last = 0;
+                    for (const auto& entry : list) {
+                        uleb(data, entry.first - last);
+                        uleb(data, entry.second->access);
+                        uint32_t code = 0;
+                        if (entry.second->code != nullptr) {
+                            size_t logical = 0;
+                            for (size_t i = 0; i < methods_.size(); ++i) {
+                                // method_remap is a permutation: find the logical id.
+                                if (method_remap[i] == entry.first) {
+                                    logical = i;
+                                    break;
+                                }
                             }
+                            code = code_offsets[logical];
                         }
-                        code = code_offsets[logical];
+                        uleb(data, code);
+                        last = entry.first;
                     }
-                    uleb(data, code);
-                    last = entry.first;
-                }
-            };
+                };
             emit_methods(direct);
             emit_methods(virtuals);
         }
@@ -718,11 +970,11 @@ std::vector<uint8_t> DexBuilder::build() {
         const ClassDef& cls = classes_[c];
         put32(out, type_remap[static_cast<size_t>(cls.descriptor)]);
         put32(out, 0x0001); // ACC_PUBLIC
-        put32(out, cls.superclass < 0 ? 0xffffffffu
-                                      : type_remap[static_cast<size_t>(cls.superclass)]);
-        put32(out, 0); // interfaces
+        put32(out,
+              cls.superclass < 0 ? 0xffffffffu : type_remap[static_cast<size_t>(cls.superclass)]);
+        put32(out, 0);           // interfaces
         put32(out, 0xffffffffu); // source file
-        put32(out, 0); // annotations
+        put32(out, 0);           // annotations
         put32(out, class_data_offsets[c]);
         put32(out, static_value_offsets[c]);
     }

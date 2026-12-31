@@ -27,8 +27,7 @@ class NullBridge : public HostBridge {
     bool static_field(HostApi&, const std::string&, const std::string&, Value*) override {
         return false;
     }
-    bool set_static_field(HostApi&, const std::string&, const std::string&,
-                          const Value&) override {
+    bool set_static_field(HostApi&, const std::string&, const std::string&, const Value&) override {
         return false;
     }
 };
@@ -57,8 +56,7 @@ std::vector<uint8_t> build_sum_program() {
     dextest::DexBuilder::Code object_code(1, 1);
     object_code.return_void();
     builder.class_def(owner, "Ljava/lang/Object;", {}, {},
-                      {{init, 0x0001, &ctor}, {calc, 0x0009, &code}},
-                      {});
+                      {{init, 0x0001, &ctor}, {calc, 0x0009, &code}}, {});
     builder.class_def("Ljava/lang/Object;", "", {}, {}, {{object_init, 0x0001, &object_code}}, {});
     return builder.build();
 }
@@ -89,9 +87,9 @@ PS5DROID_TEST(dex_vm_runs_loop_and_branches) {
     NullBridge bridge;
     Vm vm(pool, &bridge);
     Value result;
-    CHECK_MSG(vm.invoke("Ltest/Sum;", "calc", "(I)I", Value(), {Value::of_int(10)}, &result,
-                        &error),
-              error.c_str());
+    CHECK_MSG(
+        vm.invoke("Ltest/Sum;", "calc", "(I)I", Value(), {Value::of_int(10)}, &result, &error),
+        error.c_str());
     CHECK(result.type == ValueType::kInt);
     CHECK(result.as_int() == 45);
     CHECK(vm.stats().steps > 20);
@@ -214,8 +212,7 @@ PS5DROID_TEST(dex_vm_switch_and_fill_array_data) {
     table_code.const4(1, 0);
     table_code.aget(0, 0, 1);
     table_code.return_int(0);
-    builder.class_def(owner, "", {}, {}, {{pick, 0x0009, &code}, {table, 0x0009, &table_code}},
-                      {});
+    builder.class_def(owner, "", {}, {}, {{pick, 0x0009, &code}, {table, 0x0009, &table_code}}, {});
     auto bytes = builder.build();
 
     ClassPool pool;
@@ -257,8 +254,8 @@ PS5DROID_TEST(dex_vm_try_catch_division_by_zero) {
     NullBridge bridge;
     Vm vm(pool, &bridge);
     Value result;
-    CHECK_MSG(vm.invoke(owner, "divide", "(II)I", Value(),
-                        {Value::of_int(7), Value::of_int(0)}, &result, &error),
+    CHECK_MSG(vm.invoke(owner, "divide", "(II)I", Value(), {Value::of_int(7), Value::of_int(0)},
+                        &result, &error),
               error.c_str());
     CHECK_MSG(result.as_int() == -1, "division by zero must be caught");
     CHECK(vm.invoke(owner, "divide", "(II)I", Value(), {Value::of_int(8), Value::of_int(2)},

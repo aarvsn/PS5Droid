@@ -54,8 +54,7 @@ class AndroidFramework : public dex::HostBridge {
     // HostBridge
     bool call(dex::HostApi& api, const std::string& owner, const std::string& name,
               const std::string& signature, const dex::Value& receiver,
-              const std::vector<dex::Value>& args, dex::Value* result,
-              std::string* error) override;
+              const std::vector<dex::Value>& args, dex::Value* result, std::string* error) override;
     const std::string* framework_superclass(const std::string& cls) const override;
     bool is_framework_class(const std::string& cls) const override;
     bool static_field(dex::HostApi& api, const std::string& cls, const std::string& name,

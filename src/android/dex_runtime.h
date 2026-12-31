@@ -30,8 +30,8 @@ namespace dex {
 
 enum class ValueType : uint8_t {
     kEmpty,
-    kInt,    // 32-bit integer, boolean, byte, char, short
-    kWide,   // 64-bit long
+    kInt,  // 32-bit integer, boolean, byte, char, short
+    kWide, // 64-bit long
     kFloat,
     kDouble,
     kObject, // instance or array reference
@@ -43,7 +43,7 @@ inline constexpr ObjectRef kNoObject = 0xffffffffu;
 
 struct Value {
     ValueType type = ValueType::kEmpty;
-    int64_t bits = 0;    // numeric payload (float/double stored bit-exact)
+    int64_t bits = 0; // numeric payload (float/double stored bit-exact)
     ObjectRef ref = kNoObject;
 
     static Value empty() { return {}; }
@@ -190,8 +190,8 @@ class HostBridge {
     // ViewGroup.LayoutParams.MATCH_PARENT). Return false when unknown.
     virtual bool static_field(HostApi& api, const std::string& cls, const std::string& name,
                               Value* out) = 0;
-    virtual bool set_static_field(HostApi& api, const std::string& cls,
-                                  const std::string& name, const Value& value) = 0;
+    virtual bool set_static_field(HostApi& api, const std::string& cls, const std::string& name,
+                                  const Value& value) = 0;
 };
 
 // Operations the bridge may perform on the VM (including re-entrant calls).
@@ -284,8 +284,7 @@ class Vm : public HostApi {
     Value default_for(const std::string& dex_type) const;
     const std::vector<Value>& statics_for(const ClassDef* cls);
     bool run(CallContext& ctx, std::string* error);
-    bool push_frame(const ClassDef* cls, const MethodDef* method,
-                    const std::vector<Value>& args);
+    bool push_frame(const ClassDef* cls, const MethodDef* method, const std::vector<Value>& args);
     bool unwind(CallContext& ctx, std::string* error);
     bool find_handler(Frame& frame, uint32_t pc, uint32_t* target);
     const MethodDef* resolve_from(const ClassDef* start, const std::string& name,

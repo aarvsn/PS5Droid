@@ -507,9 +507,9 @@ bool DexFile::decode_encoded_value(size_t& pos, Value* numeric, std::string* tex
     *has_text = false;
     *numeric = Value();
     switch (type) {
-    case 0x00: // byte
-    case 0x02: // short
-    case 0x03: // char
+    case 0x00:   // byte
+    case 0x02:   // short
+    case 0x03:   // char
     case 0x04: { // int
         int64_t value = 0;
         if (!read_signed(static_cast<uint8_t>(arg + 1), &value))
@@ -559,9 +559,9 @@ bool DexFile::decode_encoded_value(size_t& pos, Value* numeric, std::string* tex
     case 0x1f: // boolean
         *numeric = Value::of_int(arg ? 1 : 0);
         return true;
-    case 0x18: // type
-    case 0x19: // field
-    case 0x1a: // method
+    case 0x18:   // type
+    case 0x19:   // field
+    case 0x1a:   // method
     case 0x1b: { // enum
         uint32_t ignored = 0;
         return read_index(&ignored);
@@ -891,7 +891,6 @@ std::vector<std::string> ClassPool::class_names() const {
     return names;
 }
 
-
 // ---------------------------------------------------------------------------
 // Interpreter
 // ---------------------------------------------------------------------------
@@ -925,23 +924,63 @@ uint32_t insn_width(uint8_t op) {
     if (op >= 0x74 && op <= 0x78)
         return 3; // invoke 3rc
     switch (op) {
-    case 0x00: case 0x01: case 0x04: case 0x07: case 0x0a: case 0x0b: case 0x0c:
-    case 0x0d: case 0x0e: case 0x0f: case 0x10: case 0x11: case 0x12: case 0x1d:
-    case 0x1e: case 0x21: case 0x27: case 0x28:
+    case 0x00:
+    case 0x01:
+    case 0x04:
+    case 0x07:
+    case 0x0a:
+    case 0x0b:
+    case 0x0c:
+    case 0x0d:
+    case 0x0e:
+    case 0x0f:
+    case 0x10:
+    case 0x11:
+    case 0x12:
+    case 0x1d:
+    case 0x1e:
+    case 0x21:
+    case 0x27:
+    case 0x28:
         return 1;
-    case 0x02: case 0x05: case 0x08: case 0x13: case 0x15: case 0x16: case 0x19:
-    case 0x1a: case 0x1c: case 0x1f: case 0x20: case 0x22: case 0x23: case 0x29:
+    case 0x02:
+    case 0x05:
+    case 0x08:
+    case 0x13:
+    case 0x15:
+    case 0x16:
+    case 0x19:
+    case 0x1a:
+    case 0x1c:
+    case 0x1f:
+    case 0x20:
+    case 0x22:
+    case 0x23:
+    case 0x29:
         return 2;
-    case 0x03: case 0x06: case 0x09: case 0x14: case 0x17: case 0x1b: case 0x24:
-    case 0x25: case 0x26: case 0x2a: case 0x2b: case 0x2c:
+    case 0x03:
+    case 0x06:
+    case 0x09:
+    case 0x14:
+    case 0x17:
+    case 0x1b:
+    case 0x24:
+    case 0x25:
+    case 0x26:
+    case 0x2a:
+    case 0x2b:
+    case 0x2c:
         return 3;
     case 0x18:
         return 5;
-    case 0xfa: case 0xfb:
+    case 0xfa:
+    case 0xfb:
         return 4;
-    case 0xfc: case 0xfd:
+    case 0xfc:
+    case 0xfd:
         return 3;
-    case 0xfe: case 0xff:
+    case 0xfe:
+    case 0xff:
         return 2;
     default:
         return 0; // unused or unsupported opcode
@@ -950,225 +989,444 @@ uint32_t insn_width(uint8_t op) {
 
 const char* opcode_name(uint8_t op) {
     switch (op) {
-    case 0x00: return "nop";
-    case 0x01: return "move";
-    case 0x02: return "move/from16";
-    case 0x03: return "move/16";
-    case 0x04: return "move-wide";
-    case 0x05: return "move-wide/from16";
-    case 0x06: return "move-wide/16";
-    case 0x07: return "move-object";
-    case 0x08: return "move-object/from16";
-    case 0x09: return "move-object/16";
-    case 0x0a: return "move-result";
-    case 0x0b: return "move-result-wide";
-    case 0x0c: return "move-result-object";
-    case 0x0d: return "move-exception";
-    case 0x0e: return "return-void";
-    case 0x0f: return "return";
-    case 0x10: return "return-wide";
-    case 0x11: return "return-object";
-    case 0x12: return "const/4";
-    case 0x13: return "const/16";
-    case 0x14: return "const";
-    case 0x15: return "const/high16";
-    case 0x16: return "const-wide/16";
-    case 0x17: return "const-wide/32";
-    case 0x18: return "const-wide";
-    case 0x19: return "const-wide/high16";
-    case 0x1a: return "const-string";
-    case 0x1b: return "const-string/jumbo";
-    case 0x1c: return "const-class";
-    case 0x1d: return "monitor-enter";
-    case 0x1e: return "monitor-exit";
-    case 0x1f: return "check-cast";
-    case 0x20: return "instance-of";
-    case 0x21: return "array-length";
-    case 0x22: return "new-instance";
-    case 0x23: return "new-array";
-    case 0x24: return "filled-new-array";
-    case 0x25: return "filled-new-array/range";
-    case 0x26: return "fill-array-data";
-    case 0x27: return "throw";
-    case 0x28: return "goto";
-    case 0x29: return "goto/16";
-    case 0x2a: return "goto/32";
-    case 0x2b: return "packed-switch";
-    case 0x2c: return "sparse-switch";
-    case 0x2d: return "cmpl-float";
-    case 0x2e: return "cmpg-float";
-    case 0x2f: return "cmpl-double";
-    case 0x30: return "cmpg-double";
-    case 0x31: return "cmp-long";
-    case 0x32: return "if-eq";
-    case 0x33: return "if-ne";
-    case 0x34: return "if-lt";
-    case 0x35: return "if-ge";
-    case 0x36: return "if-gt";
-    case 0x37: return "if-le";
-    case 0x38: return "if-eqz";
-    case 0x39: return "if-nez";
-    case 0x3a: return "if-ltz";
-    case 0x3b: return "if-gez";
-    case 0x3c: return "if-gtz";
-    case 0x3d: return "if-lez";
-    case 0x44: return "aget";
-    case 0x45: return "aget-wide";
-    case 0x46: return "aget-object";
-    case 0x47: return "aget-boolean";
-    case 0x48: return "aget-byte";
-    case 0x49: return "aget-char";
-    case 0x4a: return "aget-short";
-    case 0x4b: return "aput";
-    case 0x4c: return "aput-wide";
-    case 0x4d: return "aput-object";
-    case 0x4e: return "aput-boolean";
-    case 0x4f: return "aput-byte";
-    case 0x50: return "aput-char";
-    case 0x51: return "aput-short";
-    case 0x52: return "iget";
-    case 0x53: return "iget-wide";
-    case 0x54: return "iget-object";
-    case 0x55: return "iget-boolean";
-    case 0x56: return "iget-byte";
-    case 0x57: return "iget-char";
-    case 0x58: return "iget-short";
-    case 0x59: return "iput";
-    case 0x5a: return "iput-wide";
-    case 0x5b: return "iput-object";
-    case 0x5c: return "iput-boolean";
-    case 0x5d: return "iput-byte";
-    case 0x5e: return "iput-char";
-    case 0x5f: return "iput-short";
-    case 0x60: return "sget";
-    case 0x61: return "sget-wide";
-    case 0x62: return "sget-object";
-    case 0x63: return "sget-boolean";
-    case 0x64: return "sget-byte";
-    case 0x65: return "sget-char";
-    case 0x66: return "sget-short";
-    case 0x67: return "sput";
-    case 0x68: return "sput-wide";
-    case 0x69: return "sput-object";
-    case 0x6a: return "sput-boolean";
-    case 0x6b: return "sput-byte";
-    case 0x6c: return "sput-char";
-    case 0x6d: return "sput-short";
-    case 0x6e: return "invoke-virtual";
-    case 0x6f: return "invoke-super";
-    case 0x70: return "invoke-direct";
-    case 0x71: return "invoke-static";
-    case 0x72: return "invoke-interface";
-    case 0x74: return "invoke-virtual/range";
-    case 0x75: return "invoke-super/range";
-    case 0x76: return "invoke-direct/range";
-    case 0x77: return "invoke-static/range";
-    case 0x78: return "invoke-interface/range";
-    case 0x7b: return "neg-int";
-    case 0x7c: return "neg-long";
-    case 0x7d: return "neg-float";
-    case 0x7e: return "neg-double";
-    case 0x7f: return "not-int";
-    case 0x80: return "not-long";
-    case 0x81: return "int-to-long";
-    case 0x82: return "int-to-float";
-    case 0x83: return "int-to-double";
-    case 0x84: return "long-to-int";
-    case 0x85: return "long-to-float";
-    case 0x86: return "long-to-double";
-    case 0x87: return "float-to-int";
-    case 0x88: return "float-to-long";
-    case 0x89: return "float-to-double";
-    case 0x8a: return "double-to-int";
-    case 0x8b: return "double-to-long";
-    case 0x8c: return "double-to-float";
-    case 0x8d: return "int-to-byte";
-    case 0x8e: return "int-to-char";
-    case 0x8f: return "int-to-short";
-    case 0x90: return "add-int";
-    case 0x91: return "sub-int";
-    case 0x92: return "mul-int";
-    case 0x93: return "div-int";
-    case 0x94: return "rem-int";
-    case 0x95: return "and-int";
-    case 0x96: return "or-int";
-    case 0x97: return "xor-int";
-    case 0x98: return "shl-int";
-    case 0x99: return "shr-int";
-    case 0x9a: return "ushr-int";
-    case 0x9b: return "add-long";
-    case 0x9c: return "sub-long";
-    case 0x9d: return "mul-long";
-    case 0x9e: return "div-long";
-    case 0x9f: return "rem-long";
-    case 0xa0: return "and-long";
-    case 0xa1: return "or-long";
-    case 0xa2: return "xor-long";
-    case 0xa3: return "shl-long";
-    case 0xa4: return "shr-long";
-    case 0xa5: return "ushr-long";
-    case 0xa6: return "add-float";
-    case 0xa7: return "sub-float";
-    case 0xa8: return "mul-float";
-    case 0xa9: return "div-float";
-    case 0xaa: return "rem-float";
-    case 0xab: return "add-double";
-    case 0xac: return "sub-double";
-    case 0xad: return "mul-double";
-    case 0xae: return "div-double";
-    case 0xaf: return "rem-double";
-    case 0xb0: return "add-int/2addr";
-    case 0xb1: return "sub-int/2addr";
-    case 0xb2: return "mul-int/2addr";
-    case 0xb3: return "div-int/2addr";
-    case 0xb4: return "rem-int/2addr";
-    case 0xb5: return "and-int/2addr";
-    case 0xb6: return "or-int/2addr";
-    case 0xb7: return "xor-int/2addr";
-    case 0xb8: return "shl-int/2addr";
-    case 0xb9: return "shr-int/2addr";
-    case 0xba: return "ushr-int/2addr";
-    case 0xbb: return "add-long/2addr";
-    case 0xbc: return "sub-long/2addr";
-    case 0xbd: return "mul-long/2addr";
-    case 0xbe: return "div-long/2addr";
-    case 0xbf: return "rem-long/2addr";
-    case 0xc0: return "and-long/2addr";
-    case 0xc1: return "or-long/2addr";
-    case 0xc2: return "xor-long/2addr";
-    case 0xc3: return "shl-long/2addr";
-    case 0xc4: return "shr-long/2addr";
-    case 0xc5: return "ushr-long/2addr";
-    case 0xc6: return "add-float/2addr";
-    case 0xc7: return "sub-float/2addr";
-    case 0xc8: return "mul-float/2addr";
-    case 0xc9: return "div-float/2addr";
-    case 0xca: return "rem-float/2addr";
-    case 0xcb: return "add-double/2addr";
-    case 0xcc: return "sub-double/2addr";
-    case 0xcd: return "mul-double/2addr";
-    case 0xce: return "div-double/2addr";
-    case 0xcf: return "rem-double/2addr";
-    case 0xd0: return "add-int/lit16";
-    case 0xd1: return "rsub-int";
-    case 0xd2: return "mul-int/lit16";
-    case 0xd3: return "div-int/lit16";
-    case 0xd4: return "rem-int/lit16";
-    case 0xd5: return "and-int/lit16";
-    case 0xd6: return "or-int/lit16";
-    case 0xd7: return "xor-int/lit16";
-    case 0xd8: return "add-int/lit8";
-    case 0xd9: return "rsub-int/lit8";
-    case 0xda: return "mul-int/lit8";
-    case 0xdb: return "div-int/lit8";
-    case 0xdc: return "rem-int/lit8";
-    case 0xdd: return "and-int/lit8";
-    case 0xde: return "or-int/lit8";
-    case 0xdf: return "xor-int/lit8";
-    case 0xe0: return "shl-int/lit8";
-    case 0xe1: return "shr-int/lit8";
-    case 0xe2: return "ushr-int/lit8";
-    default: return "unused/unsupported";
+    case 0x00:
+        return "nop";
+    case 0x01:
+        return "move";
+    case 0x02:
+        return "move/from16";
+    case 0x03:
+        return "move/16";
+    case 0x04:
+        return "move-wide";
+    case 0x05:
+        return "move-wide/from16";
+    case 0x06:
+        return "move-wide/16";
+    case 0x07:
+        return "move-object";
+    case 0x08:
+        return "move-object/from16";
+    case 0x09:
+        return "move-object/16";
+    case 0x0a:
+        return "move-result";
+    case 0x0b:
+        return "move-result-wide";
+    case 0x0c:
+        return "move-result-object";
+    case 0x0d:
+        return "move-exception";
+    case 0x0e:
+        return "return-void";
+    case 0x0f:
+        return "return";
+    case 0x10:
+        return "return-wide";
+    case 0x11:
+        return "return-object";
+    case 0x12:
+        return "const/4";
+    case 0x13:
+        return "const/16";
+    case 0x14:
+        return "const";
+    case 0x15:
+        return "const/high16";
+    case 0x16:
+        return "const-wide/16";
+    case 0x17:
+        return "const-wide/32";
+    case 0x18:
+        return "const-wide";
+    case 0x19:
+        return "const-wide/high16";
+    case 0x1a:
+        return "const-string";
+    case 0x1b:
+        return "const-string/jumbo";
+    case 0x1c:
+        return "const-class";
+    case 0x1d:
+        return "monitor-enter";
+    case 0x1e:
+        return "monitor-exit";
+    case 0x1f:
+        return "check-cast";
+    case 0x20:
+        return "instance-of";
+    case 0x21:
+        return "array-length";
+    case 0x22:
+        return "new-instance";
+    case 0x23:
+        return "new-array";
+    case 0x24:
+        return "filled-new-array";
+    case 0x25:
+        return "filled-new-array/range";
+    case 0x26:
+        return "fill-array-data";
+    case 0x27:
+        return "throw";
+    case 0x28:
+        return "goto";
+    case 0x29:
+        return "goto/16";
+    case 0x2a:
+        return "goto/32";
+    case 0x2b:
+        return "packed-switch";
+    case 0x2c:
+        return "sparse-switch";
+    case 0x2d:
+        return "cmpl-float";
+    case 0x2e:
+        return "cmpg-float";
+    case 0x2f:
+        return "cmpl-double";
+    case 0x30:
+        return "cmpg-double";
+    case 0x31:
+        return "cmp-long";
+    case 0x32:
+        return "if-eq";
+    case 0x33:
+        return "if-ne";
+    case 0x34:
+        return "if-lt";
+    case 0x35:
+        return "if-ge";
+    case 0x36:
+        return "if-gt";
+    case 0x37:
+        return "if-le";
+    case 0x38:
+        return "if-eqz";
+    case 0x39:
+        return "if-nez";
+    case 0x3a:
+        return "if-ltz";
+    case 0x3b:
+        return "if-gez";
+    case 0x3c:
+        return "if-gtz";
+    case 0x3d:
+        return "if-lez";
+    case 0x44:
+        return "aget";
+    case 0x45:
+        return "aget-wide";
+    case 0x46:
+        return "aget-object";
+    case 0x47:
+        return "aget-boolean";
+    case 0x48:
+        return "aget-byte";
+    case 0x49:
+        return "aget-char";
+    case 0x4a:
+        return "aget-short";
+    case 0x4b:
+        return "aput";
+    case 0x4c:
+        return "aput-wide";
+    case 0x4d:
+        return "aput-object";
+    case 0x4e:
+        return "aput-boolean";
+    case 0x4f:
+        return "aput-byte";
+    case 0x50:
+        return "aput-char";
+    case 0x51:
+        return "aput-short";
+    case 0x52:
+        return "iget";
+    case 0x53:
+        return "iget-wide";
+    case 0x54:
+        return "iget-object";
+    case 0x55:
+        return "iget-boolean";
+    case 0x56:
+        return "iget-byte";
+    case 0x57:
+        return "iget-char";
+    case 0x58:
+        return "iget-short";
+    case 0x59:
+        return "iput";
+    case 0x5a:
+        return "iput-wide";
+    case 0x5b:
+        return "iput-object";
+    case 0x5c:
+        return "iput-boolean";
+    case 0x5d:
+        return "iput-byte";
+    case 0x5e:
+        return "iput-char";
+    case 0x5f:
+        return "iput-short";
+    case 0x60:
+        return "sget";
+    case 0x61:
+        return "sget-wide";
+    case 0x62:
+        return "sget-object";
+    case 0x63:
+        return "sget-boolean";
+    case 0x64:
+        return "sget-byte";
+    case 0x65:
+        return "sget-char";
+    case 0x66:
+        return "sget-short";
+    case 0x67:
+        return "sput";
+    case 0x68:
+        return "sput-wide";
+    case 0x69:
+        return "sput-object";
+    case 0x6a:
+        return "sput-boolean";
+    case 0x6b:
+        return "sput-byte";
+    case 0x6c:
+        return "sput-char";
+    case 0x6d:
+        return "sput-short";
+    case 0x6e:
+        return "invoke-virtual";
+    case 0x6f:
+        return "invoke-super";
+    case 0x70:
+        return "invoke-direct";
+    case 0x71:
+        return "invoke-static";
+    case 0x72:
+        return "invoke-interface";
+    case 0x74:
+        return "invoke-virtual/range";
+    case 0x75:
+        return "invoke-super/range";
+    case 0x76:
+        return "invoke-direct/range";
+    case 0x77:
+        return "invoke-static/range";
+    case 0x78:
+        return "invoke-interface/range";
+    case 0x7b:
+        return "neg-int";
+    case 0x7c:
+        return "neg-long";
+    case 0x7d:
+        return "neg-float";
+    case 0x7e:
+        return "neg-double";
+    case 0x7f:
+        return "not-int";
+    case 0x80:
+        return "not-long";
+    case 0x81:
+        return "int-to-long";
+    case 0x82:
+        return "int-to-float";
+    case 0x83:
+        return "int-to-double";
+    case 0x84:
+        return "long-to-int";
+    case 0x85:
+        return "long-to-float";
+    case 0x86:
+        return "long-to-double";
+    case 0x87:
+        return "float-to-int";
+    case 0x88:
+        return "float-to-long";
+    case 0x89:
+        return "float-to-double";
+    case 0x8a:
+        return "double-to-int";
+    case 0x8b:
+        return "double-to-long";
+    case 0x8c:
+        return "double-to-float";
+    case 0x8d:
+        return "int-to-byte";
+    case 0x8e:
+        return "int-to-char";
+    case 0x8f:
+        return "int-to-short";
+    case 0x90:
+        return "add-int";
+    case 0x91:
+        return "sub-int";
+    case 0x92:
+        return "mul-int";
+    case 0x93:
+        return "div-int";
+    case 0x94:
+        return "rem-int";
+    case 0x95:
+        return "and-int";
+    case 0x96:
+        return "or-int";
+    case 0x97:
+        return "xor-int";
+    case 0x98:
+        return "shl-int";
+    case 0x99:
+        return "shr-int";
+    case 0x9a:
+        return "ushr-int";
+    case 0x9b:
+        return "add-long";
+    case 0x9c:
+        return "sub-long";
+    case 0x9d:
+        return "mul-long";
+    case 0x9e:
+        return "div-long";
+    case 0x9f:
+        return "rem-long";
+    case 0xa0:
+        return "and-long";
+    case 0xa1:
+        return "or-long";
+    case 0xa2:
+        return "xor-long";
+    case 0xa3:
+        return "shl-long";
+    case 0xa4:
+        return "shr-long";
+    case 0xa5:
+        return "ushr-long";
+    case 0xa6:
+        return "add-float";
+    case 0xa7:
+        return "sub-float";
+    case 0xa8:
+        return "mul-float";
+    case 0xa9:
+        return "div-float";
+    case 0xaa:
+        return "rem-float";
+    case 0xab:
+        return "add-double";
+    case 0xac:
+        return "sub-double";
+    case 0xad:
+        return "mul-double";
+    case 0xae:
+        return "div-double";
+    case 0xaf:
+        return "rem-double";
+    case 0xb0:
+        return "add-int/2addr";
+    case 0xb1:
+        return "sub-int/2addr";
+    case 0xb2:
+        return "mul-int/2addr";
+    case 0xb3:
+        return "div-int/2addr";
+    case 0xb4:
+        return "rem-int/2addr";
+    case 0xb5:
+        return "and-int/2addr";
+    case 0xb6:
+        return "or-int/2addr";
+    case 0xb7:
+        return "xor-int/2addr";
+    case 0xb8:
+        return "shl-int/2addr";
+    case 0xb9:
+        return "shr-int/2addr";
+    case 0xba:
+        return "ushr-int/2addr";
+    case 0xbb:
+        return "add-long/2addr";
+    case 0xbc:
+        return "sub-long/2addr";
+    case 0xbd:
+        return "mul-long/2addr";
+    case 0xbe:
+        return "div-long/2addr";
+    case 0xbf:
+        return "rem-long/2addr";
+    case 0xc0:
+        return "and-long/2addr";
+    case 0xc1:
+        return "or-long/2addr";
+    case 0xc2:
+        return "xor-long/2addr";
+    case 0xc3:
+        return "shl-long/2addr";
+    case 0xc4:
+        return "shr-long/2addr";
+    case 0xc5:
+        return "ushr-long/2addr";
+    case 0xc6:
+        return "add-float/2addr";
+    case 0xc7:
+        return "sub-float/2addr";
+    case 0xc8:
+        return "mul-float/2addr";
+    case 0xc9:
+        return "div-float/2addr";
+    case 0xca:
+        return "rem-float/2addr";
+    case 0xcb:
+        return "add-double/2addr";
+    case 0xcc:
+        return "sub-double/2addr";
+    case 0xcd:
+        return "mul-double/2addr";
+    case 0xce:
+        return "div-double/2addr";
+    case 0xcf:
+        return "rem-double/2addr";
+    case 0xd0:
+        return "add-int/lit16";
+    case 0xd1:
+        return "rsub-int";
+    case 0xd2:
+        return "mul-int/lit16";
+    case 0xd3:
+        return "div-int/lit16";
+    case 0xd4:
+        return "rem-int/lit16";
+    case 0xd5:
+        return "and-int/lit16";
+    case 0xd6:
+        return "or-int/lit16";
+    case 0xd7:
+        return "xor-int/lit16";
+    case 0xd8:
+        return "add-int/lit8";
+    case 0xd9:
+        return "rsub-int/lit8";
+    case 0xda:
+        return "mul-int/lit8";
+    case 0xdb:
+        return "div-int/lit8";
+    case 0xdc:
+        return "rem-int/lit8";
+    case 0xdd:
+        return "and-int/lit8";
+    case 0xde:
+        return "or-int/lit8";
+    case 0xdf:
+        return "xor-int/lit8";
+    case 0xe0:
+        return "shl-int/lit8";
+    case 0xe1:
+        return "shr-int/lit8";
+    case 0xe2:
+        return "ushr-int/lit8";
+    default:
+        return "unused/unsupported";
     }
 }
 
@@ -1295,7 +1553,8 @@ Value Vm::default_for(const std::string& type) const {
 
 ObjectRef Vm::allocate(const std::string& cls) {
     if (heap_.size() >= limits_.max_heap_objects)
-        throw VmFault("heap object limit reached (" + std::to_string(limits_.max_heap_objects) + ")");
+        throw VmFault("heap object limit reached (" + std::to_string(limits_.max_heap_objects) +
+                      ")");
     auto object = std::make_unique<Object>();
     object->cls = cls;
     const ClassDef* def = pool_.find_class(cls);
@@ -1390,8 +1649,8 @@ void ensure_scanned(const MethodDef& method) {
         } else {
             width = insn_width(op);
             if (width == 0)
-                throw VmFault("unsupported DEX opcode " + hex_byte(op) + " (" +
-                              opcode_name(op) + ") at code unit " + std::to_string(at));
+                throw VmFault("unsupported DEX opcode " + hex_byte(op) + " (" + opcode_name(op) +
+                              ") at code unit " + std::to_string(at));
             method.boundary[at] = 1;
         }
         if (at + width > units)
@@ -1566,8 +1825,7 @@ bool Vm::find_handler(Frame& frame, uint32_t pc, uint32_t* target) {
 // Frames
 // ---------------------------------------------------------------------------
 
-bool Vm::push_frame(const ClassDef* cls, const MethodDef* method,
-                    const std::vector<Value>& args) {
+bool Vm::push_frame(const ClassDef* cls, const MethodDef* method, const std::vector<Value>& args) {
     if (frames_.size() >= limits_.max_call_depth)
         throw VmFault("call depth limit reached (" + std::to_string(limits_.max_call_depth) +
                       ") in " + method->owner + "->" + method->name + method->signature);
@@ -1809,7 +2067,6 @@ bool Vm::has_method(const std::string& owner, const std::string& name,
     return pool_.find_method(owner, name, signature) != nullptr;
 }
 
-
 // ---------------------------------------------------------------------------
 // Instruction helpers
 // ---------------------------------------------------------------------------
@@ -1829,9 +2086,12 @@ std::string locate(const MethodDef& method, uint32_t pc, const std::string& mess
 
 int32_t int_binop(uint8_t op, int32_t left, int32_t right) {
     switch (op) {
-    case 0x90: return static_cast<int32_t>(static_cast<uint32_t>(left) + static_cast<uint32_t>(right));
-    case 0x91: return static_cast<int32_t>(static_cast<uint32_t>(left) - static_cast<uint32_t>(right));
-    case 0x92: return static_cast<int32_t>(static_cast<uint32_t>(left) * static_cast<uint32_t>(right));
+    case 0x90:
+        return static_cast<int32_t>(static_cast<uint32_t>(left) + static_cast<uint32_t>(right));
+    case 0x91:
+        return static_cast<int32_t>(static_cast<uint32_t>(left) - static_cast<uint32_t>(right));
+    case 0x92:
+        return static_cast<int32_t>(static_cast<uint32_t>(left) * static_cast<uint32_t>(right));
     case 0x93:
         if (left == std::numeric_limits<int32_t>::min() && right == -1)
             return std::numeric_limits<int32_t>::min();
@@ -1840,21 +2100,31 @@ int32_t int_binop(uint8_t op, int32_t left, int32_t right) {
         if (left == std::numeric_limits<int32_t>::min() && right == -1)
             return 0;
         return left % right;
-    case 0x95: return left & right;
-    case 0x96: return left | right;
-    case 0x97: return left ^ right;
-    case 0x98: return static_cast<int32_t>(static_cast<uint32_t>(left) << (right & 31));
-    case 0x99: return left >> (right & 31);
-    case 0x9a: return static_cast<int32_t>(static_cast<uint32_t>(left) >> (right & 31));
-    default: throw VmFault("internal error: bad int opcode");
+    case 0x95:
+        return left & right;
+    case 0x96:
+        return left | right;
+    case 0x97:
+        return left ^ right;
+    case 0x98:
+        return static_cast<int32_t>(static_cast<uint32_t>(left) << (right & 31));
+    case 0x99:
+        return left >> (right & 31);
+    case 0x9a:
+        return static_cast<int32_t>(static_cast<uint32_t>(left) >> (right & 31));
+    default:
+        throw VmFault("internal error: bad int opcode");
     }
 }
 
 int64_t long_binop(uint8_t op, int64_t left, int64_t right) {
     switch (op) {
-    case 0x9b: return static_cast<int64_t>(static_cast<uint64_t>(left) + static_cast<uint64_t>(right));
-    case 0x9c: return static_cast<int64_t>(static_cast<uint64_t>(left) - static_cast<uint64_t>(right));
-    case 0x9d: return static_cast<int64_t>(static_cast<uint64_t>(left) * static_cast<uint64_t>(right));
+    case 0x9b:
+        return static_cast<int64_t>(static_cast<uint64_t>(left) + static_cast<uint64_t>(right));
+    case 0x9c:
+        return static_cast<int64_t>(static_cast<uint64_t>(left) - static_cast<uint64_t>(right));
+    case 0x9d:
+        return static_cast<int64_t>(static_cast<uint64_t>(left) * static_cast<uint64_t>(right));
     case 0x9e:
         if (left == std::numeric_limits<int64_t>::min() && right == -1)
             return std::numeric_limits<int64_t>::min();
@@ -1863,35 +2133,54 @@ int64_t long_binop(uint8_t op, int64_t left, int64_t right) {
         if (left == std::numeric_limits<int64_t>::min() && right == -1)
             return 0;
         return left % right;
-    case 0xa0: return left & right;
-    case 0xa1: return left | right;
-    case 0xa2: return left ^ right;
-    case 0xa3: return static_cast<int64_t>(static_cast<uint64_t>(left) << (right & 63));
-    case 0xa4: return left >> (right & 63);
-    case 0xa5: return static_cast<int64_t>(static_cast<uint64_t>(left) >> (right & 63));
-    default: throw VmFault("internal error: bad long opcode");
+    case 0xa0:
+        return left & right;
+    case 0xa1:
+        return left | right;
+    case 0xa2:
+        return left ^ right;
+    case 0xa3:
+        return static_cast<int64_t>(static_cast<uint64_t>(left) << (right & 63));
+    case 0xa4:
+        return left >> (right & 63);
+    case 0xa5:
+        return static_cast<int64_t>(static_cast<uint64_t>(left) >> (right & 63));
+    default:
+        throw VmFault("internal error: bad long opcode");
     }
 }
 
 float float_binop(uint8_t op, float left, float right) {
     switch (op) {
-    case 0xa6: return left + right;
-    case 0xa7: return left - right;
-    case 0xa8: return left * right;
-    case 0xa9: return left / right;
-    case 0xaa: return std::fmod(left, right);
-    default: throw VmFault("internal error: bad float opcode");
+    case 0xa6:
+        return left + right;
+    case 0xa7:
+        return left - right;
+    case 0xa8:
+        return left * right;
+    case 0xa9:
+        return left / right;
+    case 0xaa:
+        return std::fmod(left, right);
+    default:
+        throw VmFault("internal error: bad float opcode");
     }
 }
 
 double double_binop(uint8_t op, double left, double right) {
     switch (op) {
-    case 0xab: return left + right;
-    case 0xac: return left - right;
-    case 0xad: return left * right;
-    case 0xae: return left / right;
-    case 0xaf: return std::fmod(left, right);
-    default: throw VmFault("internal error: bad double opcode");
+    case 0xab:
+        return left + right;
+    case 0xac:
+        return left - right;
+    case 0xad:
+        return left * right;
+    case 0xae:
+        return left / right;
+    case 0xaf:
+        return std::fmod(left, right);
+    default:
+        throw VmFault("internal error: bad double opcode");
     }
 }
 
@@ -1918,8 +2207,9 @@ bool Vm::run(CallContext& ctx, std::string* error) {
         const uint32_t a8 = ins >> 8;
         const uint32_t width = insn_width(op);
         if (width == 0)
-            throw VmFault(locate(method, pc, "unsupported DEX opcode " + hex_byte(op) + " (" +
-                                                opcode_name(op) + ")"));
+            throw VmFault(
+                locate(method, pc,
+                       "unsupported DEX opcode " + hex_byte(op) + " (" + opcode_name(op) + ")"));
         f.pc = pc + width;
 
         auto word = [&](uint32_t index) -> uint16_t {
@@ -1944,8 +2234,8 @@ bool Vm::run(CallContext& ctx, std::string* error) {
         };
         auto reg = [&](uint32_t index) -> Value& {
             if (index >= f.regs.size())
-                throw VmFault(locate(method, pc, "register v" + std::to_string(index) +
-                                                    " is outside the frame"));
+                throw VmFault(locate(
+                    method, pc, "register v" + std::to_string(index) + " is outside the frame"));
             return f.regs[index];
         };
         auto fail = [&](const std::string& message) -> void {
@@ -1957,26 +2247,30 @@ bool Vm::run(CallContext& ctx, std::string* error) {
         };
         auto int_of = [&](const Value& value, const char* what) -> int32_t {
             if (value.type != ValueType::kInt)
-                throw VmFault(locate(method, pc, std::string("expected int for ") + what +
-                                                    ", got " + value_type_name(value.type)));
+                throw VmFault(locate(method, pc,
+                                     std::string("expected int for ") + what + ", got " +
+                                         value_type_name(value.type)));
             return value.as_int();
         };
         auto wide_of = [&](const Value& value, const char* what) -> int64_t {
             if (value.type != ValueType::kWide)
-                throw VmFault(locate(method, pc, std::string("expected long for ") + what +
-                                                    ", got " + value_type_name(value.type)));
+                throw VmFault(locate(method, pc,
+                                     std::string("expected long for ") + what + ", got " +
+                                         value_type_name(value.type)));
             return value.as_wide();
         };
         auto float_of = [&](const Value& value, const char* what) -> float {
             if (value.type != ValueType::kFloat)
-                throw VmFault(locate(method, pc, std::string("expected float for ") + what +
-                                                    ", got " + value_type_name(value.type)));
+                throw VmFault(locate(method, pc,
+                                     std::string("expected float for ") + what + ", got " +
+                                         value_type_name(value.type)));
             return value.as_float();
         };
         auto double_of = [&](const Value& value, const char* what) -> double {
             if (value.type != ValueType::kDouble)
-                throw VmFault(locate(method, pc, std::string("expected double for ") + what +
-                                                    ", got " + value_type_name(value.type)));
+                throw VmFault(locate(method, pc,
+                                     std::string("expected double for ") + what + ", got " +
+                                         value_type_name(value.type)));
             return value.as_double();
         };
         auto reference_of = [&](const Value& value, const char* what) -> ObjectRef {
@@ -1984,8 +2278,9 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                 raise("Ljava/lang/NullPointerException;",
                       std::string("null reference used as ") + what);
             if (value.type != ValueType::kObject)
-                throw VmFault(locate(method, pc, std::string("expected object for ") + what +
-                                                    ", got " + value_type_name(value.type)));
+                throw VmFault(locate(method, pc,
+                                     std::string("expected object for ") + what + ", got " +
+                                         value_type_name(value.type)));
             return value.ref;
         };
         auto jump = [&](int32_t delta) -> void {
@@ -1999,14 +2294,17 @@ bool Vm::run(CallContext& ctx, std::string* error) {
         auto copy = [&](uint32_t dst, uint32_t src, ValueType expected, const char* what) {
             const Value& value = reg(src);
             if (expected == ValueType::kInt && value.type != ValueType::kInt)
-                throw VmFault(locate(method, pc, std::string("expected int for ") + what +
-                                                    ", got " + value_type_name(value.type)));
+                throw VmFault(locate(method, pc,
+                                     std::string("expected int for ") + what + ", got " +
+                                         value_type_name(value.type)));
             if (expected == ValueType::kWide && value.type != ValueType::kWide)
-                throw VmFault(locate(method, pc, std::string("expected long for ") + what +
-                                                    ", got " + value_type_name(value.type)));
+                throw VmFault(locate(method, pc,
+                                     std::string("expected long for ") + what + ", got " +
+                                         value_type_name(value.type)));
             if (expected == ValueType::kObject && !value.is_reference())
-                throw VmFault(locate(method, pc, std::string("expected object for ") + what +
-                                                    ", got " + value_type_name(value.type)));
+                throw VmFault(locate(method, pc,
+                                     std::string("expected object for ") + what + ", got " +
+                                         value_type_name(value.type)));
             reg(dst) = value;
         };
         auto array_of = [&](const Value& value, const char* what) -> Object& {
@@ -2030,8 +2328,9 @@ bool Vm::run(CallContext& ctx, std::string* error) {
             for (size_t i = 0; i < object.field_names.size(); ++i)
                 if (object.field_names[i] == name)
                     return i;
-            throw VmFault(locate(method, pc, "class " + object.cls + " has no instance field '" +
-                                                name + "' (framework fields are not modelled)"));
+            throw VmFault(locate(method, pc,
+                                 "class " + object.cls + " has no instance field '" + name +
+                                     "' (framework fields are not modelled)"));
         };
         auto check_field_type = [&](const std::string& type, const Value& value) {
             if (type.empty())
@@ -2198,8 +2497,7 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                 const auto* dex = static_cast<const DexFile*>(f.cls->dex);
                 std::string type = dex->type_at(word(1));
                 Value& value = reg(a8);
-                if (value.type == ValueType::kObject &&
-                    !is_assignable(heap(value.ref).cls, type))
+                if (value.type == ValueType::kObject && !is_assignable(heap(value.ref).cls, type))
                     raise("Ljava/lang/ClassCastException;",
                           heap(value.ref).cls + " cannot be cast to " + type);
                 break;
@@ -2208,8 +2506,8 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                 const auto* dex = static_cast<const DexFile*>(f.cls->dex);
                 std::string type = dex->type_at(word(1));
                 Value& value = reg(a8 >> 4);
-                bool result = value.type == ValueType::kObject &&
-                              is_assignable(heap(value.ref).cls, type);
+                bool result =
+                    value.type == ValueType::kObject && is_assignable(heap(value.ref).cls, type);
                 reg(a8 & 0xf) = Value::of_int(result ? 1 : 0);
                 break;
             }
@@ -2235,8 +2533,8 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                 int32_t length = int_of(reg(a8 >> 4), "array length");
                 if (length < 0)
                     raise("Ljava/lang/NegativeArraySizeException;", std::to_string(length));
-                reg(a8 & 0xf) = Value::of_object(
-                    allocate_array(type, static_cast<uint32_t>(length)));
+                reg(a8 & 0xf) =
+                    Value::of_object(allocate_array(type, static_cast<uint32_t>(length)));
                 break;
             }
             case 0x24:
@@ -2344,8 +2642,7 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                     int32_t candidate = static_cast<int32_t>(dword_at(payload + 2 + 2 * i));
                     if (candidate != key)
                         continue;
-                    jump(static_cast<int32_t>(
-                        dword_at(payload + 2 + 2 * size + 2 * i)));
+                    jump(static_cast<int32_t>(dword_at(payload + 2 + 2 * size + 2 * i)));
                     break;
                 }
                 break;
@@ -2358,8 +2655,7 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                 uint32_t b = word(1) & 0xff, c = word(1) >> 8;
                 int32_t result = 0;
                 if (op == 0x31) {
-                    int64_t left = wide_of(reg(b), "cmp-long"),
-                            right = wide_of(reg(c), "cmp-long");
+                    int64_t left = wide_of(reg(b), "cmp-long"), right = wide_of(reg(c), "cmp-long");
                     result = left < right ? -1 : (left > right ? 1 : 0);
                 } else if (op == 0x2d || op == 0x2e) {
                     float left = float_of(reg(b), "float compare"),
@@ -2390,7 +2686,7 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                 bool take = false;
                 if (left.type == ValueType::kInt && right.type == ValueType::kInt) {
                     int32_t l = left.as_int(), r = right.as_int();
-                    take = op == 0x32 ? l == r
+                    take = op == 0x32   ? l == r
                            : op == 0x33 ? l != r
                            : op == 0x34 ? l < r
                            : op == 0x35 ? l >= r
@@ -2425,7 +2721,7 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                     v = value.type == ValueType::kNull ? 0 : 1;
                 else
                     fail("if-*z operand must be an int or a reference");
-                bool take = op == 0x38 ? v == 0
+                bool take = op == 0x38   ? v == 0
                             : op == 0x39 ? v != 0
                             : op == 0x3a ? v < 0
                             : op == 0x3b ? v >= 0
@@ -2621,8 +2917,8 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                 std::string signature = dex->method_signature(index);
                 uint8_t base_op = is_range ? static_cast<uint8_t>(op - 6) : op;
                 bool is_static = base_op == 0x71;
-                size_t expected = dex->proto_params(dex->method_proto(index)).size() +
-                                  (is_static ? 0 : 1);
+                size_t expected =
+                    dex->proto_params(dex->method_proto(index)).size() + (is_static ? 0 : 1);
                 if (args.size() != expected)
                     fail("invoke argument count does not match " + name + signature);
                 Value receiver;
@@ -2636,8 +2932,8 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                         fail("invoke receiver is not an object");
                 }
                 if (base_op == 0x6f) {
-                    start = f.cls->superclass.empty() ? nullptr
-                                                      : pool_.find_class(f.cls->superclass);
+                    start =
+                        f.cls->superclass.empty() ? nullptr : pool_.find_class(f.cls->superclass);
                 } else if (base_op == 0x70 || is_static) {
                     start = pool_.find_class(owner);
                 } else {
@@ -2652,9 +2948,8 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                 std::vector<Value> call_args(args.begin() + (is_static ? 0 : 1), args.end());
                 Value result;
                 std::string bridge_error;
-                if (bridge_ == nullptr ||
-                    !bridge_->call(*this, owner, name, signature, receiver, call_args, &result,
-                                   &bridge_error))
+                if (bridge_ == nullptr || !bridge_->call(*this, owner, name, signature, receiver,
+                                                         call_args, &result, &bridge_error))
                     throw VmFault(locate(method, pc,
                                          "unsupported call " + owner + "->" + name + signature +
                                              (bridge_error.empty() ? "" : ": " + bridge_error)));
@@ -2687,12 +2982,12 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                 const Value& value = reg(src);
                 switch (op) {
                 case 0x7b:
-                    reg(dst) = Value::of_int(static_cast<int32_t>(0u - static_cast<uint32_t>(
-                        int_of(value, "neg-int"))));
+                    reg(dst) = Value::of_int(
+                        static_cast<int32_t>(0u - static_cast<uint32_t>(int_of(value, "neg-int"))));
                     break;
                 case 0x7c:
-                    reg(dst) = Value::of_wide(static_cast<int64_t>(0ull - static_cast<uint64_t>(
-                        wide_of(value, "neg-long"))));
+                    reg(dst) = Value::of_wide(static_cast<int64_t>(
+                        0ull - static_cast<uint64_t>(wide_of(value, "neg-long"))));
                     break;
                 case 0x7d:
                     reg(dst) = Value::of_float(-float_of(value, "neg-float"));
@@ -2713,7 +3008,8 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                     reg(dst) = Value::of_float(static_cast<float>(int_of(value, "int-to-float")));
                     break;
                 case 0x83:
-                    reg(dst) = Value::of_double(static_cast<double>(int_of(value, "int-to-double")));
+                    reg(dst) =
+                        Value::of_double(static_cast<double>(int_of(value, "int-to-double")));
                     break;
                 case 0x84:
                     reg(dst) = Value::of_int(static_cast<int32_t>(wide_of(value, "long-to-int")));
@@ -2722,26 +3018,30 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                     reg(dst) = Value::of_float(static_cast<float>(wide_of(value, "long-to-float")));
                     break;
                 case 0x86:
-                    reg(dst) = Value::of_double(static_cast<double>(wide_of(value, "long-to-double")));
+                    reg(dst) =
+                        Value::of_double(static_cast<double>(wide_of(value, "long-to-double")));
                     break;
                 case 0x87:
                     reg(dst) = Value::of_int(java_float_to_int(float_of(value, "float-to-int")));
                     break;
                 case 0x88:
-                    reg(dst) = Value::of_wide(static_cast<int64_t>(
-                        float_of(value, "float-to-long")));
+                    reg(dst) =
+                        Value::of_wide(static_cast<int64_t>(float_of(value, "float-to-long")));
                     break;
                 case 0x89:
-                    reg(dst) = Value::of_double(static_cast<double>(float_of(value, "float-to-double")));
+                    reg(dst) =
+                        Value::of_double(static_cast<double>(float_of(value, "float-to-double")));
                     break;
                 case 0x8a:
                     reg(dst) = Value::of_int(java_double_to_int(double_of(value, "double-to-int")));
                     break;
                 case 0x8b:
-                    reg(dst) = Value::of_wide(java_double_to_long(double_of(value, "double-to-long")));
+                    reg(dst) =
+                        Value::of_wide(java_double_to_long(double_of(value, "double-to-long")));
                     break;
                 case 0x8c:
-                    reg(dst) = Value::of_float(static_cast<float>(double_of(value, "double-to-float")));
+                    reg(dst) =
+                        Value::of_float(static_cast<float>(double_of(value, "double-to-float")));
                     break;
                 case 0x8d:
                     reg(dst) = Value::of_int(static_cast<int8_t>(int_of(value, "int-to-byte")));
@@ -2846,13 +3146,13 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                         raise("Ljava/lang/ArithmeticException;", "division by zero");
                     reg(dst) = Value::of_wide(long_binop(base, left, right));
                 } else if (base <= 0xaa) {
-                    reg(dst) = Value::of_float(float_binop(
-                        base, float_of(reg(left_reg), "float operand"),
-                        float_of(reg(right_reg), "float operand")));
+                    reg(dst) =
+                        Value::of_float(float_binop(base, float_of(reg(left_reg), "float operand"),
+                                                    float_of(reg(right_reg), "float operand")));
                 } else {
-                    reg(dst) = Value::of_double(double_binop(
-                        base, double_of(reg(left_reg), "double operand"),
-                        double_of(reg(right_reg), "double operand")));
+                    reg(dst) = Value::of_double(
+                        double_binop(base, double_of(reg(left_reg), "double operand"),
+                                     double_of(reg(right_reg), "double operand")));
                 }
                 break;
             }
@@ -2871,17 +3171,33 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                     raise("Ljava/lang/ArithmeticException;", "division by zero");
                 int32_t result = 0;
                 switch (op) {
-                case 0xd0: result = static_cast<int32_t>(static_cast<uint32_t>(left) +
-                                                         static_cast<uint32_t>(literal)); break;
-                case 0xd1: result = static_cast<int32_t>(static_cast<uint32_t>(literal) -
-                                                         static_cast<uint32_t>(left)); break;
-                case 0xd2: result = static_cast<int32_t>(static_cast<uint32_t>(left) *
-                                                         static_cast<uint32_t>(literal)); break;
-                case 0xd3: result = left / literal; break;
-                case 0xd4: result = left % literal; break;
-                case 0xd5: result = left & literal; break;
-                case 0xd6: result = left | literal; break;
-                default: result = left ^ literal; break;
+                case 0xd0:
+                    result = static_cast<int32_t>(static_cast<uint32_t>(left) +
+                                                  static_cast<uint32_t>(literal));
+                    break;
+                case 0xd1:
+                    result = static_cast<int32_t>(static_cast<uint32_t>(literal) -
+                                                  static_cast<uint32_t>(left));
+                    break;
+                case 0xd2:
+                    result = static_cast<int32_t>(static_cast<uint32_t>(left) *
+                                                  static_cast<uint32_t>(literal));
+                    break;
+                case 0xd3:
+                    result = left / literal;
+                    break;
+                case 0xd4:
+                    result = left % literal;
+                    break;
+                case 0xd5:
+                    result = left & literal;
+                    break;
+                case 0xd6:
+                    result = left | literal;
+                    break;
+                default:
+                    result = left ^ literal;
+                    break;
                 }
                 reg(dst) = Value::of_int(result);
                 break;
@@ -2906,21 +3222,39 @@ bool Vm::run(CallContext& ctx, std::string* error) {
                     raise("Ljava/lang/ArithmeticException;", "division by zero");
                 int32_t result = 0;
                 switch (op) {
-                case 0xd8: result = static_cast<int32_t>(static_cast<uint32_t>(left) +
-                                                         static_cast<uint32_t>(literal)); break;
-                case 0xd9: result = static_cast<int32_t>(static_cast<uint32_t>(literal) -
-                                                         static_cast<uint32_t>(left)); break;
-                case 0xda: result = static_cast<int32_t>(static_cast<uint32_t>(left) *
-                                                         static_cast<uint32_t>(literal)); break;
-                case 0xdb: result = left / literal; break;
-                case 0xdc: result = left % literal; break;
-                case 0xdd: result = left & literal; break;
-                case 0xde: result = left | literal; break;
-                case 0xdf: result = left ^ literal; break;
+                case 0xd8:
+                    result = static_cast<int32_t>(static_cast<uint32_t>(left) +
+                                                  static_cast<uint32_t>(literal));
+                    break;
+                case 0xd9:
+                    result = static_cast<int32_t>(static_cast<uint32_t>(literal) -
+                                                  static_cast<uint32_t>(left));
+                    break;
+                case 0xda:
+                    result = static_cast<int32_t>(static_cast<uint32_t>(left) *
+                                                  static_cast<uint32_t>(literal));
+                    break;
+                case 0xdb:
+                    result = left / literal;
+                    break;
+                case 0xdc:
+                    result = left % literal;
+                    break;
+                case 0xdd:
+                    result = left & literal;
+                    break;
+                case 0xde:
+                    result = left | literal;
+                    break;
+                case 0xdf:
+                    result = left ^ literal;
+                    break;
                 case 0xe0:
                     result = static_cast<int32_t>(static_cast<uint32_t>(left) << (literal & 31));
                     break;
-                case 0xe1: result = left >> (literal & 31); break;
+                case 0xe1:
+                    result = left >> (literal & 31);
+                    break;
                 default:
                     result = static_cast<int32_t>(static_cast<uint32_t>(left) >> (literal & 31));
                     break;

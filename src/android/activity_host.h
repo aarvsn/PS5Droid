@@ -2,8 +2,8 @@
 
 #include <cstdint>
 #include <functional>
-#include <utility>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ps5droid::android {
@@ -20,11 +20,11 @@ struct ActivityResult {
     bool vertical = false;
     // Diagnostic channels filled by the interpreter. They are part of the
     // observable result so the host CLI and the tests can assert on them.
-    std::vector<std::string> log;     // android.util.Log output
-    std::vector<std::string> toasts;  // android.widget.Toast.show() messages
-    std::vector<std::string> trace;   // lifecycle and callback trace
+    std::vector<std::string> log;    // android.util.Log output
+    std::vector<std::string> toasts; // android.widget.Toast.show() messages
+    std::vector<std::string> trace;  // lifecycle and callback trace
     std::vector<std::pair<std::string, std::string>> saved_state;
-    std::string exception;            // uncaught Java exception, when any
+    std::string exception; // uncaught Java exception, when any
 };
 
 // Called after a completed lifecycle event. Return a button number or zero to exit.
