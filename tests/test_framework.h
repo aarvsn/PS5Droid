@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdio>
+#include <exception>
 #include <string>
 #include <vector>
 
@@ -32,7 +33,13 @@ inline bool run_all() {
         current_index() = static_cast<int>(i);
         t.failed = false;
         t.failure_msg.clear();
-        t.fn();
+        try {
+            t.fn();
+        } catch (const std::exception& e) {
+            // A throwing test is a failure, not an aborted run.
+            t.failed = true;
+            t.failure_msg = std::string("uncaught exception: ") + e.what();
+        }
         if (t.failed) {
             printf("[FAIL] %s: %s\n", t.name, t.failure_msg.c_str());
         } else {

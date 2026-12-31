@@ -4,6 +4,89 @@ All notable changes to PS5Droid are documented here. The project follows
 its honesty policy (docs/development.md, section 6): nothing in these
 notes claims console execution that has not happened.
 
+## [1.10.0] - 2026-12-31
+
+Host-validated release. No PS5 hardware testing was performed and no PS5
+cross-build was possible in this environment (ps5-payload-sdk is not
+installed); see the evidence table below.
+
+### DEX runtime (new)
+* `src/android/dex_runtime.{h,cpp}`: bounds-checked DEX 035 parser (header,
+  Adler-32 checksum, string/type/proto/field/method/class tables, class data,
+  code items, try/catch handlers), a class pool that resolves inherited
+  methods, and a register-based interpreter.
+* Implemented instruction groups: moves, constants (including
+  `const-string`, `const-string/jumbo`), returns, `move-result*`,
+  `move-exception`, unary/binary/literal arithmetic for int, long, float and
+  double, branches and `switch`/`packed-switch`/`sparse-switch`,
+  `cmp-long`/`cmpl`/`cmpg`, arrays (`new-array`, `aget*`, `aput*`,
+  `array-length`, `fill-array-data`), instance and static fields (including
+  framework constants such as `View.VISIBLE`), `new-instance`, `check-cast`,
+  `instance-of`, `throw`, and the five invoke kinds (35c and 3rc).
+* Java exceptions with `try`/`catch` dispatch: `ArithmeticException`,
+  `NullPointerException`, `ArrayIndexOutOfBoundsException`,
+  `ClassCastException`, `NegativeArraySizeException`, `IndexOutOfBoundsException`,
+  `NumberFormatException`, plus user-defined exception classes.
+* Hard limits: instruction budget per call, call depth, heap objects, total
+  heap elements, string length, array length and DEX size. Every failure names
+  the class, method and pc.
+* Unsupported opcodes (`const-class`, `filled-new-array`, jumbo/wide invoke
+  variants, monitor pairing beyond single-threaded semantics) fail with an
+  explicit diagnostic instead of silently doing nothing.
+
+### Android framework model (new)
+* `src/android/framework.{h,cpp}`: View/ViewGroup tree, TextView, Button,
+  EditText (text display only), LinearLayout, FrameLayout, ScrollView,
+  LayoutParams, visibility/enabled/clickable state, click listeners with
+  re-entrant `onClick` dispatch, `findViewById`, `setContentView(View)` and
+  `setContentView(int)` with binary-XML layout inflation, Activity/Context
+  lifecycle base callbacks, `Bundle`, `Intent`, string/integer resources,
+  `android.util.Log`, `Toast` (recorded, not displayed), `String`,
+  `StringBuilder`, `Math`, `System.currentTimeMillis/nanoTime`.
+* APIs that cannot work without a real Android system (`startActivity`,
+  services, broadcasts, `setResult`, view measurement, text styling) return
+  explicit failures. No stub reports success.
+
+### Resources and APK loading
+* `src/android/res_table.{h,cpp}`: binary XML tree parser (elements,
+  attributes, typed values, intent filters) and a `resources.arsc` parser with
+  reference resolution, sparse/16-bit entry offsets, per-configuration
+  selection (default locale; default config, then highest sdkVersion, then
+  density closest to mdpi) and complex-entry rejection.
+* Activity selection from the manifest (launcher Activity first, otherwise the
+  single declared Activity), multi-dex loading (`classes.dex`, `classes2.dex`,
+  ... up to 8 files, 8 MiB each) and `resources.arsc` (16 MiB cap).
+
+### Activity execution
+* `src/android/activity_host.cpp` rewritten on top of the DEX runtime:
+  `run_activity_bundle()` executes `<init>`, `onCreate`, `onStart`,
+  `onRestoreInstanceState`, `onResume`, the click loop, then
+  `onSaveInstanceState`, `onPause`, `onStop`, `onDestroy`, and returns the
+  presented view tree, lifecycle trace, log lines, toasts and saved state.
+* `interpret_activity()` keeps the v1.0.9 signature for direct DEX runs.
+
+### Host CLI
+* New `ps5droid-host --dex FILE.dex` report: classes, methods, register/ins
+  counts, code units, and a statement of the interpreter subset.
+* `--run-apk` now prints the lifecycle trace, log lines, toasts and saved
+  state after the rendered view.
+
+### Tests
+* 173 host tests pass with GCC, Clang, and under AddressSanitizer +
+  UndefinedBehaviorSanitizer (no reports). New suites:
+  `tests/test_dex_runtime.cpp` (11 cases), `tests/test_activity_runtime.cpp`
+  (4 cases), `tests/test_resources.cpp` (4 cases), plus
+  `tests/dex_builder.{h,cpp}` which emits structurally valid DEX images for the
+  tests (SHA-1 signature field left zero; the loader validates the Adler-32
+  checksum but not signatures).
+
+### Known gaps in this release
+* Layout inflation is implemented but not covered by an automated test.
+* ELF loader, Binder, graphics, audio and the PS5 launcher UI were not changed
+  in v1.10.0; their v1.0.9 status still applies.
+* PS5 cross-build was not run (SDK unavailable) and no console testing was
+  performed.
+
 ## [1.0.9] - 2026-12-17
 
 ### Added (Activity execution and macOS support)

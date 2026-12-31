@@ -21,8 +21,8 @@ using namespace ps5droid;
 using android::vulkan::DriverReport;
 using android::vulkan::DriverStatus;
 
-PS5DROID_TEST(version_is_1_0_9_release) {
-    CHECK_MSG(std::strcmp(ps5droid::kVersion, "1.0.9") == 0,
+PS5DROID_TEST(version_is_1_10_0_release) {
+    CHECK_MSG(std::strcmp(ps5droid::kVersion, "1.10.0") == 0,
               "src/version.h must pin the v1.0.9 release");
 }
 

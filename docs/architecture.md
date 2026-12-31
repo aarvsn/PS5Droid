@@ -279,6 +279,13 @@ documented in `development.md`; CI cross-builds the ELF on every push.
    [`elf-loader.md`](elf-loader.md), [`bionic-runtime.md`](bionic-runtime.md),
    [`filesystem.md`](filesystem.md), [`binder.md`](binder.md),
    [`graphics-audio.md`](graphics-audio.md).
+10. **M10 DEX runtime and framework model (v1.10.0)** — `android/dex_runtime`
+    parses DEX 035 images and interprets a documented instruction subset with
+    typed registers, Java exceptions and hard limits; `android/framework`
+    models views, containers, click dispatch, the Activity lifecycle, Bundle,
+    Intent, resources, Log and Toast; `android/res_table` parses binary XML and
+    `resources.arsc`; `android/activity_host` wires them into a single
+    `run_activity_bundle()` entry point. See `docs/dex-runtime.md`.
 9. **M9 Activity execution (v1.0.9)** — host-side DEX 035 Activity
    interpreter with interactive `onClick` handling, native AppKit
    controls on macOS, and an optional embedded Activity plus pad-driven

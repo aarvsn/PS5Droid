@@ -123,7 +123,7 @@ Consequences (all encoded in `src/compat/linux_abi.h` and tested in
   `rt_sigtimedwait` and `rt_sigqueueinfo` still return `-ENOSYS`.
   bionic's signal-heavy paths remain a known risk on Orbis.
 
-## 6. Linux ABI compatibility matrix (v1.0.9)
+## 6. Linux ABI compatibility matrix (v1.0.9, unchanged in v1.10.0)
 
 Authoritative live output: `./build/ps5droid-host --matrix`. Summary of
 the 109 tracked syscalls:

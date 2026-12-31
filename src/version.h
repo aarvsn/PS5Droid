@@ -7,6 +7,6 @@
 
 namespace ps5droid {
 
-inline constexpr const char* kVersion = "1.0.9";
+inline constexpr const char* kVersion = "1.10.0";
 
 } // namespace ps5droid
