@@ -10,8 +10,11 @@
 #include <charconv>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 
 #include "android/activity_host.h"
+#include "android/dex_runtime.h"
 #include "android/runtime_manager.h"
 #include "android/vulkan_driver.h"
 #include "compat/linux_abi.h"
@@ -201,6 +204,49 @@ void attempt_android_start() {
     printf("\n");
 }
 
+// Reports the structure of a raw DEX file: id table sizes, classes, methods
+// with code units and any opcodes the interpreter does not implement.
+int inspect_dex_file(const char* path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        fprintf(stderr, "cannot open %s\n", path);
+        return 1;
+    }
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)),
+                               std::istreambuf_iterator<char>());
+    android::dex::ClassPool pool;
+    std::string error;
+    if (!pool.add_dex(bytes, &error)) {
+        fprintf(stderr, "DEX rejected: %s\n", error.c_str());
+        return 1;
+    }
+    printf("DEX report | %s\n", path);
+    printf("  size: %zu bytes, classes: %zu\n", bytes.size(), pool.class_count());
+    size_t with_code = 0, code_units = 0;
+    for (const auto& name : pool.class_names()) {
+        const android::dex::ClassDef* cls = pool.find_class(name);
+        if (cls == nullptr)
+            continue;
+        printf("  class %s (super %s)\n", name.c_str(),
+               cls->superclass.empty() ? "-" : cls->superclass.c_str());
+        for (const auto* list : {&cls->direct_methods, &cls->virtual_methods}) {
+            for (const auto& method : *list) {
+                if (method.code_offset != 0) {
+                    ++with_code;
+                    code_units += method.insns_units;
+                }
+                printf("    %s%s%s%s (%u registers, %u ins, %u code units)\n",
+                       method.is_static ? "static " : "", method.name.c_str(),
+                       method.signature.c_str(), method.code_offset == 0 ? " [no code]" : "",
+                       method.registers, method.ins, method.insns_units);
+            }
+        }
+    }
+    printf("  methods with code: %zu, total code units: %zu\n", with_code, code_units);
+    printf("  interpreter: %s\n", "documented DEX 035 subset (see docs/dex-runtime.md)");
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -243,12 +289,32 @@ int main(int argc, char** argv) {
             fprintf(stderr, "Activity failed: %s\n", result.error.c_str());
             return 1;
         }
-        printf("Host DEX interpreter | %s.%s\nTitle: %s\nContent:\n%s\n", result.activity.c_str(),
-               clicks.empty() ? "onCreate" : "onClick", result.title.c_str(), result.text.c_str());
+        printf("Host DEX interpreter | %s\nTitle: %s\nContent:\n%s\n", result.activity.c_str(),
+               result.title.c_str(), result.text.c_str());
         for (const auto& widget : result.widgets)
             if (widget.action)
                 printf("[%u] %s\n", widget.action, widget.text.c_str());
+        if (!result.trace.empty()) {
+            printf("Lifecycle:");
+            for (const auto& step : result.trace)
+                printf(" %s", step.c_str());
+            printf("\n");
+        }
+        for (const auto& line : result.log)
+            printf("log: %s\n", line.c_str());
+        for (const auto& toast : result.toasts)
+            printf("toast: %s\n", toast.c_str());
+        for (const auto& entry : result.saved_state)
+            printf("saved state: %s = %s\n", entry.first.c_str(), entry.second.c_str());
         return 0;
+    }
+
+    if (argc > 1 && strcmp(argv[1], "--dex") == 0) {
+        if (argc != 3) {
+            fprintf(stderr, "usage: ps5droid-host --dex FILE.dex\n");
+            return 2;
+        }
+        return inspect_dex_file(argv[2]);
     }
 
     print_banner();
@@ -274,6 +340,6 @@ int main(int argc, char** argv) {
 #endif
     printf("usage: ps5droid-host [--run-apk FILE.apk [--click NUMBER]... | --matrix | --vulkan | "
            "--start-attempt | "
-           "--version]\n");
+           "--dex FILE.dex | --version]\n");
     return 0;
 }

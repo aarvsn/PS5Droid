@@ -1,6 +1,6 @@
 # Development Guide
 
-Current release: **v1.0.9** (see `CHANGELOG.md` and `src/version.h`).
+Current release: **v1.10.0** (see `CHANGELOG.md` and `src/version.h`).
 
 ## 1. Repository layout
 
@@ -27,7 +27,7 @@ ctest --test-dir build --output-on-failure   # runs the unit suite
 
 v1.0.8 added focused suites for the Linux socket/signal ABI, the ELF
 dynamic loader, the Bionic runtime, the Android filesystem/APK layer,
-hardened Binder, and graphics/audio architecture. v1.0.9 adds the host
+hardened Binder, and graphics/audio architecture. v1.0.9 added the host
 Activity interpreter and macOS portability fixes. The full suite is
 currently **154 tests** (`./build/ps5droid_tests`).
 

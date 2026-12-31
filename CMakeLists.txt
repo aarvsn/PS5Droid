@@ -16,7 +16,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(ps5droid
-    VERSION 1.0.9
+    VERSION 1.10.0
     DESCRIPTION "PS5Droid - native Android runtime research for PS5"
     LANGUAGES C CXX)
 
@@ -144,6 +144,10 @@ add_library(ps5droid_core STATIC
     src/android/bionic_runtime.cpp
     src/android/android_fs.cpp
     src/android/apk_archive.cpp
+    src/android/activity_host.cpp
+    src/android/dex_runtime.cpp
+    src/android/framework.cpp
+    src/android/res_table.cpp
     src/android/audio_runtime.cpp
     src/android/graphics_runtime.cpp
     src/android/binder/binder_engine.cpp
@@ -165,7 +169,7 @@ endif()
 # Host runtime (CLI research harness). Never built for the PS5.
 # ---------------------------------------------------------------------------
 if(PS5DROID_BUILD_HOST AND NOT PROSPERO)
-    add_executable(ps5droid-host src/app/main.cpp src/android/activity_host.cpp)
+    add_executable(ps5droid-host src/app/main.cpp)
     if(APPLE)
         enable_language(OBJCXX)
         target_sources(ps5droid-host PRIVATE src/app/activity_window.mm)
@@ -206,6 +210,10 @@ if(PS5DROID_BUILD_TESTS AND PS5DROID_BUILD_HOST AND NOT PROSPERO)
         tests/test_screens.cpp
         tests/test_bionic_and_fd.cpp
         tests/test_binder_and_apk.cpp
+        tests/test_dex_runtime.cpp
+        tests/test_activity_runtime.cpp
+        tests/test_resources.cpp
+        tests/dex_builder.cpp
     )
     target_include_directories(ps5droid_tests PRIVATE tests src)
     target_link_libraries(ps5droid_tests PRIVATE ps5droid_core)
@@ -245,7 +253,7 @@ if(PROSPERO)
                     "${activity_data}" "${activity_hash}"
             DEPENDS "${PS5DROID_APK}" "${embed_script}"
             VERBATIM)
-        target_sources(ps5droid_console PRIVATE src/android/activity_host.cpp src/ui/activity_screen.cpp
+        target_sources(ps5droid_console PRIVATE src/ui/activity_screen.cpp
                        "${activity_data}")
         target_compile_definitions(ps5droid_core PUBLIC PS5DROID_EMBED_ACTIVITY)
     endif()
